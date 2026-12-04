@@ -2484,10 +2484,10 @@ final class FLBuilderModel {
 		// Apply settings that were passed if we have them.
 		if ( $settings && $settings_id ) {
 			if ( $settings_id === $row->node ) {
-				$settings                             = self::strip_client_js_code_overrides( (object) $settings, isset( $row->settings->type ) ? $row->settings->type : '', $row->settings );
+				$settings                             = self::filter_client_settings_overrides( (object) $settings, isset( $row->settings->type ) ? $row->settings->type : '', $row->settings );
 				$layout_data[ $new_row_id ]->settings = (object) array_merge( (array) $row->settings, (array) $settings );
 			} elseif ( isset( $new_nodes[ $settings_id ] ) ) {
-				$settings                            = self::strip_client_js_code_overrides( (object) $settings, isset( $new_nodes[ $settings_id ]->settings->type ) ? $new_nodes[ $settings_id ]->settings->type : '', $new_nodes[ $settings_id ]->settings );
+				$settings                            = self::filter_client_settings_overrides( (object) $settings, isset( $new_nodes[ $settings_id ]->settings->type ) ? $new_nodes[ $settings_id ]->settings->type : '', $new_nodes[ $settings_id ]->settings );
 				$new_nodes[ $settings_id ]->settings = (object) array_merge( (array) $new_nodes[ $settings_id ]->settings, (array) $settings );
 			}
 		}
@@ -3386,10 +3386,10 @@ final class FLBuilderModel {
 		// Apply settings that were passed if we have them.
 		if ( $settings && $settings_id ) {
 			if ( $settings_id === $col->node ) {
-				$settings                             = self::strip_client_js_code_overrides( (object) $settings, isset( $col->settings->type ) ? $col->settings->type : '', $col->settings );
+				$settings                             = self::filter_client_settings_overrides( (object) $settings, isset( $col->settings->type ) ? $col->settings->type : '', $col->settings );
 				$layout_data[ $new_col_id ]->settings = (object) array_merge( (array) $col->settings, (array) $settings );
 			} elseif ( isset( $new_nodes[ $settings_id ] ) ) {
-				$settings                            = self::strip_client_js_code_overrides( (object) $settings, isset( $new_nodes[ $settings_id ]->settings->type ) ? $new_nodes[ $settings_id ]->settings->type : '', $new_nodes[ $settings_id ]->settings );
+				$settings                            = self::filter_client_settings_overrides( (object) $settings, isset( $new_nodes[ $settings_id ]->settings->type ) ? $new_nodes[ $settings_id ]->settings->type : '', $new_nodes[ $settings_id ]->settings );
 				$new_nodes[ $settings_id ]->settings = (object) array_merge( (array) $new_nodes[ $settings_id ]->settings, (array) $settings );
 			}
 		}
@@ -3675,7 +3675,7 @@ final class FLBuilderModel {
 
 		// Merge form settings passed from the frontend
 		if ( $form_settings ) {
-			$form_settings = (array) self::strip_client_js_code_overrides( (object) $form_settings, isset( $settings->type ) ? $settings->type : '', $settings );
+			$form_settings = (array) self::filter_client_settings_overrides( (object) $form_settings, isset( $settings->type ) ? $settings->type : '', $settings );
 			$settings      = (object) array_merge( (array) $settings, $form_settings );
 		}
 
@@ -4463,7 +4463,7 @@ final class FLBuilderModel {
 		if ( ! $module ) {
 			return false;
 		} elseif ( $settings ) {
-			$settings         = self::strip_client_js_code_overrides( (object) $settings, isset( $module->settings->type ) ? $module->settings->type : '', $module->settings );
+			$settings         = self::filter_client_settings_overrides( (object) $settings, isset( $module->settings->type ) ? $module->settings->type : '', $module->settings );
 			$module->settings = (object) array_merge( (array) $module->settings, (array) $settings );
 		}
 
@@ -5094,6 +5094,50 @@ final class FLBuilderModel {
 		}
 
 		return $settings;
+	}
+
+	/**
+	 * Filters client-supplied settings for the copy and alias paths, which merge
+	 * them without save_settings()' verify_settings() gate. For users without
+	 * unfiltered_html, strips JS code fields, keeps the stored node type, and
+	 * drops every client value when a changed one fails kses.
+	 *
+	 * @since 2.11
+	 * @param object $settings  The incoming client settings object.
+	 * @param string $node_type The type of the node being written (module type).
+	 * @param object $stored    The settings the client settings will be merged into.
+	 * @return object The settings object that is safe to merge.
+	 */
+	static public function filter_client_settings_overrides( $settings, string $node_type, $stored = null ) {
+		if ( FLBuilderModel::user_has_unfiltered_html() || ! is_object( $settings ) ) {
+			return $settings;
+		}
+
+		$settings = self::strip_client_js_code_overrides( $settings, $node_type, $stored );
+		unset( $settings->type );
+
+		return self::client_settings_pass_kses( $settings, $stored ) ? $settings : new stdClass();
+	}
+
+	/**
+	 * Checks with kses only the client values that differ from the stored ones,
+	 * since the builder sends the whole open form, including admin-authored HTML.
+	 *
+	 * @since 2.11
+	 * @param object $settings The incoming client settings object.
+	 * @param object $stored   The stored settings to compare against.
+	 * @return bool True when every changed value passes kses.
+	 */
+	static public function client_settings_pass_kses( object $settings, $stored ): bool {
+		$changed = new stdClass();
+
+		foreach ( $settings as $key => $value ) {
+			if ( wp_json_encode( $value ) !== wp_json_encode( self::get_container_value( $stored, $key ) ) ) {
+				$changed->$key = $value;
+			}
+		}
+
+		return true === self::verify_settings_kses( $changed );
 	}
 
 	/**
