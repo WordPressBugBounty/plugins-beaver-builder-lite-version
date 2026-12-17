@@ -151,7 +151,7 @@ class Plugin {
 
 			if ( ! in_array( pathinfo( $file, PATHINFO_FILENAME ), $this->allowed_plugins ) ) {
 				$this->triggererror( $file );
-				return false;
+				continue;
 			} else {
 				include_once $file;
 			}

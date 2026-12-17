@@ -116,6 +116,7 @@
 
 		<?php if ( ! $subscription->active ) : ?>
 		<p class="fl-license-help-text">
+			<?php /* translators: %s: HTML attributes for the account link */ ?>
 			<?php echo sprintf( __( 'Enter your <a%s>license key</a> to enable remote updates and support.', 'fl-builder' ), ' href="' . FLBuilderModel::get_store_url( 'my-account', array(
 				'utm_medium' => 'bb-pro',
 				'utm_source' => 'license-settings-page',

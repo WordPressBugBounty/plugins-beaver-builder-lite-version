@@ -40,9 +40,9 @@ final class FLBuilderAdmin {
 	static public function activate() {
 		global $wp_version;
 
-		// Check for WordPress 3.5 and above.
-		if ( ! version_compare( $wp_version, '6.6', '>=' ) ) {
-			self::show_activate_error( __( 'The <strong>Beaver Builder</strong> plugin requires WordPress version 6.6 or greater. Please update WordPress before activating the plugin.', 'fl-builder' ) );
+		// Keep in step with the Requires at least header in fl-builder.php.
+		if ( ! version_compare( $wp_version, '6.9', '>=' ) ) {
+			self::show_activate_error( __( 'The <strong>Beaver Builder</strong> plugin requires WordPress version 6.9 or greater. Please update WordPress before activating the plugin.', 'fl-builder' ) );
 		}
 
 		/**

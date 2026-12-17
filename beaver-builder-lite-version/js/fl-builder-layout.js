@@ -59,6 +59,40 @@
 		},
 
 		/**
+		 * Registers a module's init callback. The last registration for a node
+		 * wins, which matches a module re-rendering in the builder.
+		 *
+		 * @since TBD
+		 * @method registerModuleInit
+		 * @param {String} nodeId
+		 * @param {Function} callback
+		 */
+		registerModuleInit: function( nodeId, callback )
+		{
+			FLBuilderLayout._moduleInits[ nodeId ] = callback;
+		},
+
+		/**
+		 * Runs a module's registered init callback. Errors from the callback
+		 * propagate to the caller.
+		 *
+		 * @since TBD
+		 * @method reinitModule
+		 * @param {String} nodeId
+		 * @return {Boolean} Whether a callback was registered and run.
+		 */
+		reinitModule: function( nodeId )
+		{
+			var callback = FLBuilderLayout._moduleInits[ nodeId ];
+
+			if ( 'function' !== typeof callback ) {
+				return false;
+			}
+			callback();
+			return true;
+		},
+
+		/**
 		 * Public method for refreshing Wookmark or MosaicFlow galleries
 		 * within an element.
 		 *
@@ -222,6 +256,17 @@
 			    });
 			}
 		},
+
+		/**
+		 * Init callbacks by node id, so a module whose markup is swapped in place
+		 * (e.g. by the Filter module's AJAX mode) can be initialized again. No
+		 * prototype, so a node id like "constructor" never resolves to a built-in.
+		 *
+		 * @since TBD
+		 * @access private
+		 * @property {Object} _moduleInits
+		 */
+		_moduleInits: Object.create( null ),
 
 		/**
 		 * Unbinds builder layout events.

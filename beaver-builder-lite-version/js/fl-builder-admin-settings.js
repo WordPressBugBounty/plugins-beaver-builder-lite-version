@@ -82,6 +82,8 @@
 			$( '.fl-template-visibility-select' ).on( 'change', FLBuilderAdminSettings._templateVisibilityChanged );
 			$( '.fl-templates-override-toggle' ).on( 'change', FLBuilderAdminSettings._templatesOverrideToggleChanged );
 			$( '.fl-templates-override-input' ).on( 'change', FLBuilderAdminSettings._templatesOverrideInputChanged );
+			$( '.fl-post-types-input' ).on( 'change', FLBuilderAdminSettings._postTypesInputChanged );
+			$( '.fl-post-types-input' ).on( 'keydown', FLBuilderAdminSettings._postTypesInputKeydown );
 		},
 
 		_welcomeSubscribe: function()
@@ -1044,6 +1046,59 @@
 					});
 				}
 			});
+		},
+
+		/**
+		 * Saves the Network Admin post types field, which is a free text list
+		 * rather than the toggle grid the subsites get.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _postTypesInputChanged
+		 */
+		_postTypesInputChanged: function()
+		{
+			$.post( ajaxurl, {
+				action:           'fl_post_types_save',
+				value:            $( this ).val(),
+				_wpnonce:         $( '#fl-post-types-nonce' ).val(),
+				fl_network_admin: ( window.FLBuilderAdminSettingsConfig && FLBuilderAdminSettingsConfig.isNetworkAdmin ) ? 1 : 0
+			}, function( response ) {
+				if ( response.success ) {
+					new Notify({
+						status: 'success',
+						title: 'Saved',
+						autoclose: true,
+						autotimeout: 1000,
+						distance: 20,
+					});
+				} else {
+					var msg = response.data && response.data.message ? response.data.message : 'Save Error';
+					new Notify({
+						status: 'error',
+						title: msg,
+						autoclose: true,
+						autotimeout: 3000,
+						distance: 20,
+					});
+				}
+			});
+		},
+
+		/**
+		 * Saves on Enter instead of letting it submit the form, which would
+		 * reload the page for a field that saves itself.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _postTypesInputKeydown
+		 */
+		_postTypesInputKeydown: function( e )
+		{
+			if ( 13 === e.keyCode ) {
+				e.preventDefault();
+				$( this ).trigger( 'change' );
+			}
 		},
 
 		/**

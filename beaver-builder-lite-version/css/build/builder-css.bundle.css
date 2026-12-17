@@ -833,6 +833,7 @@
 /*!*********************************************************************************************************************************************************!*\
   !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/Builder/css/fl-lightbox.css ***!
   \*********************************************************************************************************************************************************/
+@charset "UTF-8";
 @keyframes fl-lightbox-zoom {
   from {
     transform: scale(0.4);
@@ -890,7 +891,7 @@
   -o-animation-duration: 0s;
 }
 
-.fl-lightbox *:not(i, svg, use, path, rect, circle, ellipse, g, line, .fl-control, .dashicons, [class^=fl-ds-editor] *, [class^=cm-] *, .ace-tm [class^=ace_]) {
+.fl-lightbox *:not(i, svg, use, path, rect, circle, ellipse, g, line, .fl-control, .dashicons, .fl-lightbox-title-text, .fl-lightbox-title-label, .fl-lightbox-label-input, .fl-lightbox-edit-label, .fl-lightbox-label-accept, [class^=fl-ds-editor] *, [class^=cm-] *, .ace-tm [class^=ace_]) {
   color: #333;
   font-family: var(--fl-builder-font-family);
   font-size: 12px;
@@ -1044,6 +1045,122 @@
 
 .fl-lightbox.ui-draggable .fl-lightbox-header {
   cursor: move;
+}
+
+/* Header Label Editing */
+/*
+ * The title normally fills the header so badges sit flush right. When the
+ * label editor is present it shrinks to its text instead, so the pencil sits
+ * next to the title rather than floating off at the far end.
+ *
+ * Sizing to content means the title's flex base size is the full label width,
+ * so every flex item in the chain needs an explicit `min-width: 0` — without
+ * it the automatic minimum size keeps a long label at its intrinsic width and
+ * it shoves the pencil and controls out of the header instead of ellipsising.
+ */
+.fl-lightbox-header h1.fl-lightbox-title-editable {
+  min-width: 0;
+}
+
+.fl-lightbox-header h1.fl-lightbox-title-editable .fl-lightbox-title {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.fl-lightbox-header .fl-lightbox-edit-label {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0 0 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.fl-lightbox-header:hover .fl-lightbox-edit-label,
+.fl-lightbox-header .fl-lightbox-edit-label:focus-visible {
+  opacity: 1;
+}
+
+.fl-lightbox-header .fl-lightbox-edit-label:hover {
+  color: var(--fl-builder-accent-color);
+}
+
+.fl-lightbox-header .fl-lightbox-edit-label svg,
+.fl-lightbox-header .fl-lightbox-label-accept svg {
+  display: block;
+}
+
+.fl-lightbox-header .fl-lightbox-label-form {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.fl-lightbox-header .fl-lightbox-label-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--fl-builder-outline-color);
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  background: var(--fl-builder-input-bg-color);
+  box-shadow: none;
+  color: inherit;
+  font-family: var(--fl-builder-font-family);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+  outline: none;
+}
+
+.fl-lightbox-header .fl-lightbox-label-input:focus {
+  border-color: var(--fl-builder-accent-color);
+}
+
+.fl-lightbox-header .fl-lightbox-label-accept {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--fl-builder-outline-color);
+  border-inline-start: none;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  background: var(--fl-builder-outline-color);
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fl-lightbox-header .fl-lightbox-label-accept:hover {
+  background: var(--fl-builder-accent-color);
+  border-color: var(--fl-builder-accent-color);
+  color: #fff;
 }
 
 .fl-lightbox-header h1 .fl-builder-badge {
@@ -4936,21 +5053,30 @@ button.fl-builder-button.fl-builder-bar-title-caret:focus {
 /* Quick Copy Paste */
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste,
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste,
-.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste {
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste-component,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste-component,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste-component {
   opacity: 0.5;
   pointer-events: none;
 }
 
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste.fl-quick-paste-active,
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste.fl-quick-paste-active,
-.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste.fl-quick-paste-active {
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste.fl-quick-paste-active,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste-component.fl-quick-paste-active,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste-component.fl-quick-paste-active,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste-component.fl-quick-paste-active {
   opacity: 1;
   pointer-events: initial;
 }
 
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste.fl-quick-paste-active:hover,
 .fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste.fl-quick-paste-active:hover,
-.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste.fl-quick-paste-active:hover {
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste.fl-quick-paste-active:hover,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-row-quick-paste-component.fl-quick-paste-active:hover,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-col-quick-paste-component.fl-quick-paste-active:hover,
+.fl-builder-has-submenu > ul.fl-builder-submenu li a.fl-module-quick-paste-component.fl-quick-paste-active:hover {
   opacity: 1;
 }
 
@@ -7567,7 +7693,7 @@ body.fl-builder-ui-skin--dark .fl-builder-bar .fl-builder-bar-content,
   background-color: #1b2025;
 }
 
-.fl-builder-ui-skin--dark .fl-lightbox :not(i):not([class^=ace_]):not(.error):not(.fl-builder-settings-tab-description a):not(.fl-field-description a):not(.fl-builder-service-error):not(.fl-lightbox-header span):not(.fl-switch-group-item):not(.fl-switch-group-item *):not(.fl-builder-button):not(.fl-lightbox-message a):not(.fl-control) {
+.fl-builder-ui-skin--dark .fl-lightbox :not(i):not([class^=ace_]):not(.cm-editor):not(.cm-editor *):not(.error):not(.fl-builder-settings-tab-description a):not(.fl-field-description a):not(.fl-builder-service-error):not(.fl-lightbox-header span):not(.fl-switch-group-item):not(.fl-switch-group-item *):not(.fl-builder-button):not(.fl-lightbox-message a):not(.fl-control) {
   color: #a7b1bb !important;
 }
 

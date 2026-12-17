@@ -61,6 +61,9 @@ class FLBuilderConfig {
 			'panelData'                     => FLBuilderUIContentPanel::get_panel_data(),
 			'contentItems'                  => FLBuilderUIContentPanel::get_content_elements(),
 			'unlistedModules'               => FLBuilderModel::get_unlisted_modules(),
+			// Feature signal for extensions: _nodeTemplateDragStop fires the
+			// willDropNodeTemplate hook. A triggered hook leaves nothing to probe.
+			'nodeTemplateDropHook'          => true,
 			'deprecations'                  => FLBuilderModuleDeprecations::get_all_deprecations(),
 			'inlineModuleAliases'           => FLBuilderModel::get_inline_module_aliases(),
 			'mainMenu'                      => FLBuilder::get_main_menu_data(),
@@ -119,6 +122,9 @@ class FLBuilderConfig {
 			 * @see fl_builder_recent_icons
 			 */
 			'recentIcons'                   => apply_filters( 'fl_builder_recent_icons', get_option( 'fl_plugin_recent_icons', array() ) ),
+			// iconPickerData is fetched lazily over AJAX (fl_icon_picker_data) on first
+			// picker open — the FA metadata index is ~266KB free / ~792KB pro and most
+			// page loads never open the picker. See FLBuilderIconsPicker::get_picker_data().
 			'themerLayoutsUrl'              => admin_url( '/edit.php?post_type=fl-theme-layout' ),
 			'themerLayoutType'              => class_exists( 'FLThemeBuilderLayoutData' ) ? FLThemeBuilderLayoutData::current_post_layout_type() : null,
 			'userCaps'                      => array(
@@ -202,7 +208,7 @@ class FLBuilderConfig {
 			'saveGlobalColorsWarning'        => esc_attr__( 'Changes to Global Colors must be saved first before modifying Global Elements. Would you like to save now?', 'fl-builder' ),
 			'deleteGlobalColorsWarning'      => esc_attr__( 'Any elements that were assigned to use this color will no longer be using this color.', 'fl-builder' ),
 			'actionsLightboxTitle'           => esc_attr__( 'What would you like to do?', 'fl-builder' ),
-			/* translators: %s: field name */
+			/* translators: %s: field name to add */
 			'addField'                       => esc_attr_x( 'Add %s', 'Field name to add.', 'fl-builder' ),
 			/* translators: %s: preset color code */
 			'alreadySaved'                   => esc_attr_x( '%s is already a saved preset.', '%s is the preset hex color code.', 'fl-builder' ),
@@ -279,6 +285,7 @@ class FLBuilderConfig {
 			'module'                         => esc_attr__( 'Module', 'fl-builder' ),
 			'moduleTemplateSaved'            => esc_attr__( 'Module Saved!', 'fl-builder' ),
 			'move'                           => esc_attr__( 'Move', 'fl-builder' ),
+			'newBox'                         => esc_attr__( 'New Box', 'fl-builder' ),
 			'newColumn'                      => esc_attr__( 'New Column', 'fl-builder' ),
 			'newRow'                         => esc_attr__( 'New Row', 'fl-builder' ),
 			'noneColorSelected'              => esc_attr__( 'Please enter a color first.', 'fl-builder' ),
@@ -306,7 +313,7 @@ class FLBuilderConfig {
 			/* translators: %s: time diff - 1 day/2 weeks */
 			'revisionDate'                   => esc_attr_x( '%s ago', '%s is a time diff such as 1 day or 2 weeks.', 'fl-builder' ),
 			/* translators: %s: author name */
-			'revisionAuthor'                 => esc_attr_x( 'By %s', '%s is the author name.', 'fl-builder' ),
+			'revisionAuthor'                 => esc_attr_x( 'By %s', '%s stands for author name.', 'fl-builder' ),
 			'row'                            => esc_attr__( 'Row', 'fl-builder' ),
 			'rowSettings'                    => esc_attr__( 'Row Settings', 'fl-builder' ),
 			'rowTemplateSaved'               => esc_attr__( 'Row Saved!', 'fl-builder' ),
@@ -353,6 +360,16 @@ class FLBuilderConfig {
 			'tourOutlinePanel'               => esc_attr__( 'The Outline Panel gives you an overview of your page but you can rearrange and delete elements and open their settings.', 'fl-builder' ),
 			'tourToolsButtonTitle'           => esc_attr__( 'Helpful Tools', 'fl-builder' ),
 			'tourToolsButton'                => esc_attr__( 'The Tools button lets you save a template, duplicate a layout, edit the settings for a layout or edit the global settings.', 'fl-builder' ),
+			'tourToolsButtonDesignSystem'    => esc_attr__( 'The Tools button lets you save a template, duplicate a layout, edit the settings for a layout, edit the global settings or manage your design system.', 'fl-builder' ),
+			'tourAIChatTitle'                => esc_attr__( 'Build with AI', 'fl-builder' ),
+			'tourAIChat'                     => esc_attr__( 'Use the AI Chat button to describe the page you want and let AI build it for you, or ask it to change any part of your layout.', 'fl-builder' ),
+			'tourAIChatNoKey'                => esc_attr__( 'Use the AI Chat button to build pages with AI. It will walk you through connecting an AI provider before your first message.', 'fl-builder' ),
+			'tourCloudTitle'                 => esc_attr__( 'Beaver Cloud', 'fl-builder' ),
+			'tourCloud'                      => esc_attr__( 'Save and access templates to the cloud directly from the Beaver Builder UI. Requires an Assistant Pro account.', 'fl-builder' ),
+			'tourAssistantTitle'             => esc_attr__( 'Assistant Integration', 'fl-builder' ),
+			'tourAssistant'                  => esc_attr__( 'Access Assistant from inside the Beaver Builder UI.', 'fl-builder' ),
+			'tourQueryMonitorTitle'          => esc_attr__( 'Query Monitor Integration', 'fl-builder' ),
+			'tourQueryMonitor'               => esc_attr__( 'Access Query Monitor from inside the Beaver Builder UI.', 'fl-builder' ),
 			'tourDoneButtonTitle'            => esc_attr__( 'Publish Your Changes', 'fl-builder' ),
 			'tourDoneButton'                 => esc_attr__( "Once you're finished, click the Done button to publish your changes, save a draft or revert back to the last published state.", 'fl-builder' ),
 			'tourFinishedTitle'              => esc_attr__( "Let's Get Building!", 'fl-builder' ),
@@ -424,6 +441,26 @@ class FLBuilderConfig {
 				'type'   => esc_attr__( 'Missing header or wrong module type!', 'fl-builder' ),
 			),
 			'i18n'                           => array(
+				// Icon picker.
+				'Icons'                  => esc_attr__( 'Icons', 'fl-builder' ),
+				'Icon Set'               => esc_attr__( 'Icon Set', 'fl-builder' ),
+				'Categories'             => esc_attr__( 'Categories', 'fl-builder' ),
+				'All'                    => esc_attr__( 'All', 'fl-builder' ),
+				'All categories'         => esc_attr__( 'All categories', 'fl-builder' ),
+				'Search icons...'        => esc_attr__( 'Search icons...', 'fl-builder' ),
+				'Grid view'              => esc_attr__( 'Grid view', 'fl-builder' ),
+				'List view'              => esc_attr__( 'List view', 'fl-builder' ),
+				'No icons found'         => esc_attr__( 'No icons found', 'fl-builder' ),
+				'Searching...'           => esc_attr__( 'Searching...', 'fl-builder' ),
+				/* translators: %d: number of icons in the category */
+				'View all %d'            => esc_attr__( 'View all %d', 'fl-builder' ),
+				'Recent'                 => esc_attr__( 'Recent', 'fl-builder' ),
+				'No icon selected'       => esc_attr__( 'No icon selected', 'fl-builder' ),
+				'Insert'                 => esc_attr__( 'Insert', 'fl-builder' ),
+				'Close'                  => esc_attr__( 'Close', 'fl-builder' ),
+				'Cancel'                 => esc_attr__( 'Cancel', 'fl-builder' ),
+				/* translators: %d: number of icons the active Font Awesome kit includes */
+				'Showing %d icons available in your Font Awesome kit.' => esc_attr__( 'Showing %d icons available in your Font Awesome kit.', 'fl-builder' ),
 				'Grid'                       => esc_attr__( 'Grid', 'fl-builder' ),
 				'Flex'                       => esc_attr__( 'Flex', 'fl-builder' ),
 				'Flex Row'                   => esc_attr__( 'Flex Row', 'fl-builder' ),

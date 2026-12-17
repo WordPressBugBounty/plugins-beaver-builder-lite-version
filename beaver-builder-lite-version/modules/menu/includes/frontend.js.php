@@ -8,7 +8,8 @@
 	$mobile_breakpoint = isset( $settings->mobile_breakpoint ) ? esc_js( $settings->mobile_breakpoint ) : 'mobile';
 	$post_id           = FLBuilderModel::get_post_id();
 	$mobile_stacked    = isset( $settings->mobile_stacked ) && 'no' === $settings->mobile_stacked ? 'false' : 'true';
-	$submenu_icon      = isset( $settings->submenu_hover_toggle ) ? esc_js( $settings->submenu_hover_toggle ) : 'none';
+	$submenu_setting   = 'accordion' === $type ? 'submenu_click_toggle' : 'submenu_hover_toggle';
+	$submenu_icon      = isset( $settings->$submenu_setting ) ? esc_js( $settings->$submenu_setting ) : 'none';
 	$flyout_width      = isset( $settings->flyout_width ) ? esc_js( $settings->flyout_width ) : '250';
 ?>
 

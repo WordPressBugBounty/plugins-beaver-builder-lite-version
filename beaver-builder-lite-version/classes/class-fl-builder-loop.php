@@ -153,7 +153,8 @@ final class FLBuilderLoop {
 	}
 
 	/**
-	 * Returns new instance query if we have multiple paginations on a page.
+	 * Returns new instance query if we have multiple paginations on a page
+	 * or a fl_builder_loop_main_query_args callback changed the args.
 	 * Else, returns a clone of the main query with the post data reset.
 	 *
 	 * @since 1.10
@@ -162,21 +163,28 @@ final class FLBuilderLoop {
 	static public function main_query() {
 		global $wp_query, $wp_the_query;
 
-		// Setup a new WP_Query instance if we have multiple paginations on a page.
-		if ( self::$loop_counter > 1 || $wp_the_query->is_singular( 'fl-theme-layout' ) ) {
+		$query_args                       = $wp_query->query_vars;
+		$query_args['paged']              = self::get_paged();
+		$query_args['fl_original_offset'] = 0;
+		$query_args['fl_builder_loop']    = true;
 
-			$query_args = $wp_query->query_vars;
+		/**
+		 * Filter the args of a Main Query loop.
+		 * @see fl_builder_loop_main_query_args
+		 */
+		$filtered_args = apply_filters( 'fl_builder_loop_main_query_args', $query_args );
 
-			$query_args['paged']              = self::get_paged();
-			$query_args['fl_original_offset'] = 0;
-			$query_args['fl_builder_loop']    = true;
+		$has_multiple_loops = self::$loop_counter > 1;
+		$is_layout_preview  = $wp_the_query->is_singular( 'fl-theme-layout' );
+		$args_changed       = $filtered_args !== $query_args;
 
-			$query = new WP_Query( $query_args );
-		} else {
-			$query = clone $wp_query;
-			$query->rewind_posts();
-			$query->reset_postdata();
+		if ( $has_multiple_loops || $is_layout_preview || $args_changed ) {
+			return new WP_Query( $filtered_args );
 		}
+
+		$query = clone $wp_query;
+		$query->rewind_posts();
+		$query->reset_postdata();
 
 		return $query;
 	}

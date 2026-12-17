@@ -94,6 +94,46 @@ final class FLBuilderIcons {
 	}
 
 	/**
+	 * Effective enabled icon sets, expanding the Sharp / Sharp Duotone toggles into
+	 * per-weight set keys. Each toggle inherits the enabled base weights among
+	 * solid/regular/light/thin (DuoTone and Brands have no sharp weight). The stored
+	 * option keeps only the two flag keys; expansion happens here at read time so
+	 * the picker and set registration see the concrete per-weight sharp sets.
+	 *
+	 * @since 2.11
+	 * @return array Effective enabled set keys (stored keys plus derived sharp keys).
+	 */
+	static public function get_effective_enabled_icons() {
+		$enabled = FLBuilderModel::get_enabled_icons();
+		if ( ! is_array( $enabled ) ) {
+			return array();
+		}
+		// Per-weight sharp sets are enabled only via the family flags below -- never
+		// stored directly. Drop any that linger in storage (e.g. from an earlier
+		// build that stored them individually) so the flag is the single source.
+		$enabled = array_values( array_filter( $enabled, function ( $key ) {
+			return ! preg_match( '/^font-awesome-5-sharp(-duotone)?-(solid|regular|light|thin)$/', $key );
+		} ) );
+		$weights = array( 'solid', 'regular', 'light', 'thin' );
+		$flags   = array(
+			'font-awesome-5-sharp'         => 'font-awesome-5-sharp-',
+			'font-awesome-5-sharp-duotone' => 'font-awesome-5-sharp-duotone-',
+		);
+		$derived = array();
+		foreach ( $flags as $flag => $prefix ) {
+			if ( ! in_array( $flag, $enabled, true ) ) {
+				continue;
+			}
+			foreach ( $weights as $weight ) {
+				if ( in_array( 'font-awesome-5-' . $weight, $enabled, true ) ) {
+					$derived[] = $prefix . $weight;
+				}
+			}
+		}
+		return array_values( array_unique( array_merge( $enabled, $derived ) ) );
+	}
+
+	/**
 	 * Remove an icon set from the internal sets array.
 	 *
 	 * @since 1.4.6
@@ -131,7 +171,9 @@ final class FLBuilderIcons {
 	 * @return void
 	 */
 	static private function register_core_sets() {
-		$enabled_icons = FLBuilderModel::get_enabled_icons();
+		// Effective list expands the Sharp toggles into per-weight keys so the
+		// derived sharp sets register on the front-end (admin registers all).
+		$enabled_icons = self::get_effective_enabled_icons();
 		/**
 		 * Array of core icon sets
 		 * @see fl_builder_core_icon_sets
@@ -172,6 +214,7 @@ final class FLBuilderIcons {
 				'name'   => 'Font Awesome Thin (pro only)',
 				'prefix' => 'fat',
 			);
+			$core_sets                        = array_merge( $core_sets, FLBuilderIconsPicker::get_fa_sharp_sets() );
 		}
 
 		if ( ! FLBuilder::fa5_pro_enabled() ) {
@@ -197,7 +240,9 @@ final class FLBuilderIcons {
 
 		// Loop through core sets and add icons.
 		foreach ( self::$sets as $set_key => $set_data ) {
-			if ( 'font-awesome-5-thin' == $set_key ) {
+			// Thin and the Sharp families ship no bundled json; their icons come
+			// from the metadata index client-side (see build_set_descriptor).
+			if ( 'font-awesome-5-thin' == $set_key || 0 === strpos( $set_key, 'font-awesome-5-sharp-' ) ) {
 				continue;
 			}
 			if ( 'core' == $set_data['type'] && 'font-awesome-kit' !== $set_key ) {

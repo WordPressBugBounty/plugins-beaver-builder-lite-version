@@ -61,7 +61,9 @@
 				// remove temp el
 				document.body.removeChild(tempEl);
 			} else {
-				window.parent.navigator.clipboard.writeText(data);
+				window.parent.navigator.clipboard.writeText(data).catch((error) => {
+					console.error('Beaver Builder: unable to write to the clipboard.', error);
+				});
 			}
 		},
 

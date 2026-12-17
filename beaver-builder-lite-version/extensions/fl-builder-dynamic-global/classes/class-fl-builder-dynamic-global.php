@@ -1191,6 +1191,35 @@ final class FLBuilderDynamicGlobal {
 	}
 
 	/**
+	 * Copy of a root node's dynamic settings with `root_node_id` and the `root` keys mapped to regenerated node IDs.
+	 *
+	 * @since 2.12
+	 * @param object $dynamic The stored dynamic_node_settings; never mutated.
+	 * @param array  $map     Old node ID => new node ID.
+	 * @return object
+	 */
+	static public function remap_root_node_id( object $dynamic, array $map ): object {
+		$remapped = clone $dynamic;
+
+		if ( isset( $dynamic->root_node_id ) && isset( $map[ $dynamic->root_node_id ] ) ) {
+			$remapped->root_node_id = $map[ $dynamic->root_node_id ];
+		}
+
+		if ( ! isset( $dynamic->root ) ) {
+			return $remapped;
+		}
+
+		$remapped->root = new StdClass();
+
+		foreach ( (array) $dynamic->root as $old_id => $root_settings ) {
+			$new_id                      = isset( $map[ $old_id ] ) ? $map[ $old_id ] : $old_id;
+			$remapped->root->{ $new_id } = $root_settings;
+		}
+
+		return $remapped;
+	}
+
+	/**
 	 * Get the existing dynamic settings that we will use to
 	 * merge with new settings when saving.
 	 *
@@ -1243,6 +1272,29 @@ final class FLBuilderDynamicGlobal {
 		$save = self::get_dynamic_node_settings_for_save( $node );
 
 		/**
+		 * A save can ask to replace one scope of the stored override outright
+		 * instead of the default incremental merge (used by Paste Settings on a
+		 * component instance, where the target's un-copied fields must revert to
+		 * the shared template rather than survive from a prior override).
+		 * `merge_settings_with_template()` overlays a rendered instance's
+		 * settings by iterating the *keys present* in the stored override, so a
+		 * key simply absent from storage already means "inherit from the
+		 * template" — dropping it here is sufficient, no placeholder value
+		 * needed.
+		 *
+		 * 'root' replaces the whole node's override (root fields and every
+		 * child); any other non-empty value is a specific child id and replaces
+		 * only that child's slot, leaving the root and other children untouched.
+		 */
+		$replace_scope = isset( $settings->dynamic_node_settings_replace ) ? $settings->dynamic_node_settings_replace : null;
+		if ( 'root' === $replace_scope ) {
+			$save->root->{ $node->node } = new StdClass();
+			$save->child                 = new StdClass();
+		} elseif ( ! empty( $replace_scope ) ) {
+			$save->child->{ $replace_scope } = new StdClass();
+		}
+
+		/**
 		 * Allow a module type to serialize its per-instance override blob into a
 		 * single opaque slot on the root node instead of BB's per-field routing.
 		 * Return null (default) to run the standard routing below unchanged.
@@ -1283,7 +1335,7 @@ final class FLBuilderDynamicGlobal {
 	 */
 	static private function merge_field_settings_for_save( $node, $save, $settings ): void {
 		foreach ( $settings as $key => $value ) {
-			if ( 'dynamic_node_settings' === $key || 'connections' === $key ) {
+			if ( 'dynamic_node_settings' === $key || 'connections' === $key || 'dynamic_node_settings_replace' === $key ) {
 				continue;
 			}
 			if ( strpos( $key, 'as_values' ) === 0 && strpos( $key, 'link-search' ) !== false ) {
@@ -1375,6 +1427,9 @@ final class FLBuilderDynamicGlobal {
 			return null;
 		}
 
+		// Known limitation: a field name containing a literal double
+		// underscore mis-parses here, since explode() has no way to tell it
+		// apart from the id/field separator. Pre-existing; not fixed here.
 		$parts   = explode( '__', $key );
 		$node_id = $parts[1];
 
@@ -1470,6 +1525,49 @@ final class FLBuilderDynamicGlobal {
 			}
 		}
 
+		/**
+		 * Allow a module type to apply its own per-instance merge to a component
+		 * *child*, the way fl_builder_dynamic_node_merge_settings does for a
+		 * component root.
+		 *
+		 * merge_settings_with_template() cannot serve this case: it looks the node
+		 * id up in $dynamic->root and $dynamic->child and returns early when it is
+		 * in neither, which is always true for a child of a component whose
+		 * override lives in the root bucket. A module whose editable surface is one
+		 * opaque blob (e.g. a design-system block nested inside a row- or
+		 * column-rooted component) therefore never gets a merge pass at all.
+		 *
+		 * Fires after the per-key child merge above and before the suffix below, so
+		 * a handler sees the node with BB's own child overrides already applied and
+		 * with $node->node still the unsuffixed template node id.
+		 *
+		 * **A handler must return a node.** It owns $node->node, $node->parent and
+		 * $node->settings->dynamic_node_settings and has to carry all three
+		 * forward: the caller keys its result map by ->node
+		 * (FLBuilderModel::get_child_nodes()), the suffix block below rewrites
+		 * ->parent through that map, and descendants read the dynamic settings off
+		 * this node. Dropping ->node collapses every child of the component onto
+		 * one key and the component renders as a single node. A return with no
+		 * ->node is therefore ignored rather than trusted.
+		 *
+		 * Unlike the sibling seams this seeds the filter with the node rather than
+		 * a null/handled sentinel. Both shapes would work here — this fires after
+		 * the per-key loop, so a null seed behind the same guard would behave
+		 * identically — but seeding with the value lets several handlers chain
+		 * without each one re-deriving what an earlier one already returned, which
+		 * is the ambiguity the null-sentinel seams have to arrange around.
+		 *
+		 * @since 2.12
+		 * @param object $node    The cloned child node, settings already merged.
+		 * @param object $parent  The component root node being rendered.
+		 * @param object $dynamic The component's dynamic_node_settings.
+		 */
+		$custom_child = apply_filters( 'fl_builder_dynamic_node_merge_child_settings', $node, $parent, $dynamic );
+
+		if ( isset( $custom_child->node ) ) {
+			$node = $custom_child;
+		}
+
 		// Add a suffix to the node ID so this dynamic instance is unique on the page.
 		// Without this, styles and scripts that depend on the node ID will
 		// conflict with other instances of the same node.
@@ -1493,6 +1591,40 @@ final class FLBuilderDynamicGlobal {
 	}
 
 	/**
+	 * The single `root` entry of a component root whose override key no longer matches its node ID, or null.
+	 *
+	 * @since 2.12
+	 * @param object $node    The node being rendered.
+	 * @param object $dynamic The node's dynamic_node_settings.
+	 * @return object|null
+	 */
+	static private function get_stale_root_settings( object $node, object $dynamic ): ?object {
+		$is_component_root = ! empty( $node->template_root_node );
+
+		// Children inherit their parent row's dynamic settings at render, so only the root itself may fall back.
+		if ( ! $is_component_root ) {
+			return null;
+		}
+
+		$node_post_id    = (int) FLBuilderModel::is_node_global( $node );
+		$dynamic_post_id = isset( $dynamic->template_post_id ) ? (int) $dynamic->template_post_id : 0;
+		$root_entries    = isset( $dynamic->root ) ? (array) $dynamic->root : [];
+
+		// A nested component's root belongs to a different component than these overrides.
+		if ( ! $dynamic_post_id || $dynamic_post_id !== $node_post_id ) {
+			return null;
+		}
+
+		if ( 1 !== count( $root_entries ) ) {
+			return null;
+		}
+
+		$root_settings = reset( $root_entries );
+
+		return empty( $root_settings ) ? null : (object) $root_settings;
+	}
+
+	/**
 	 * Merge root node dynamic settings with the main source template node.
 	 *
 	 * @since 2.10
@@ -1513,6 +1645,9 @@ final class FLBuilderDynamicGlobal {
 			$target_node_settings = $dynamic_node_settings->root->{ $target_node_id };
 		} elseif ( isset( $dynamic_node_settings->child->{ $target_node_id } ) ) {
 			$target_node_settings = $dynamic_node_settings->child->{ $target_node_id };
+		} elseif ( is_object( $dynamic_node_settings ) ) {
+			// A row copied before copies were re-keyed still keys its overrides by the original row's ID.
+			$target_node_settings = self::get_stale_root_settings( $node, $dynamic_node_settings );
 		}
 
 		if ( empty( $target_node_settings ) ) {
@@ -2050,49 +2185,100 @@ final class FLBuilderDynamicGlobal {
 		return array_merge( $categorized_nodes['rows'], $categorized_nodes['columns'], $categorized_nodes['modules'] );
 	}
 
+	/**
+	 * Whether the current user may convert the given post to a Component.
+	 *
+	 * @since 2.12
+	 * @param int $post_id The post to convert.
+	 * @return bool
+	 */
+	static private function current_user_can_convert_to_component( int $post_id ): bool {
+		// A falsy id makes is_post_global_node_template() fall back to the ambient
+		// post, which would authorize a different post than the caller named.
+		if ( $post_id < 1 ) {
+			return false;
+		}
+
+		$is_convertible = FLBuilderModel::is_post_global_node_template( $post_id )
+			&& ! FLBuilderModel::is_post_dynamic_editing_node_template( $post_id );
+
+		if ( ! $is_convertible ) {
+			return false;
+		}
+
+		// edit_post is a real ownership-aware meta cap here: fl-builder-template
+		// registers with no capabilities and the default capability_type, which
+		// WP_Post_Type::set_props() resolves to map_meta_cap => true.
+		return FLBuilderUserAccess::current_user_can( 'global_node_editing' )
+			&& current_user_can( 'edit_post', $post_id );
+	}
+
+	/**
+	 * Add the Convert to Component action to a saved template's row.
+	 *
+	 * @since 2.10
+	 * @param array $actions
+	 * @return array
+	 */
 	static public function row_actions( $actions = array() ) {
 		global $post;
 
-		if ( isset( $_GET['post_type'] ) && 'fl-builder-template' === $_GET['post_type'] ) {
-			$is_global  = FLBuilderModel::is_post_global_node_template( $post->ID );
-			$is_dynamic = FLBuilderModel::is_post_dynamic_editing_node_template( $post->ID );
+		$is_template_list = isset( $_GET['post_type'] ) && 'fl-builder-template' === $_GET['post_type'];
 
-			if ( $is_global && ! $is_dynamic ) {
-				$url = add_query_arg( array(
-					'post_type'            => $post->post_type,
-					'post_id'              => $post->ID,
-					'template_type'        => isset( $_GET['fl-builder-template-type'] ) ? $_GET['fl-builder-template-type'] : 'layout',
-					'convert_to_component' => true,
-					'component_nonce'      => wp_create_nonce( 'component_nonce' ),
-				), admin_url() );
-
-				$message                            = __( 'Do you really want to convert this Global to a Component? This cannot be undone.', 'fl-builder' );
-				$actions['fl-convert-to-component'] = '<a href="' . $url . '" onclick="return confirm(\'' . $message . '\')">' . __( 'Convert to Component', 'fl-builder' ) . '</a>';
-			}
+		if ( ! $is_template_list || empty( $post ) ) {
+			return $actions;
 		}
+
+		if ( ! self::current_user_can_convert_to_component( $post->ID ) ) {
+			return $actions;
+		}
+
+		$url = add_query_arg( array(
+			'post_type'            => $post->post_type,
+			'post_id'              => $post->ID,
+			'template_type'        => isset( $_GET['fl-builder-template-type'] ) ? sanitize_key( $_GET['fl-builder-template-type'] ) : 'layout',
+			'convert_to_component' => true,
+			'component_nonce'      => wp_create_nonce( 'component_nonce_' . $post->ID ),
+		), admin_url() );
+
+		$message                            = __( 'Do you really want to convert this Global to a Component? This cannot be undone.', 'fl-builder' );
+		$actions['fl-convert-to-component'] = '<a href="' . esc_url( $url ) . '" onclick="return confirm(\'' . esc_js( $message ) . '\')">' . esc_html__( 'Convert to Component', 'fl-builder' ) . '</a>';
 
 		return $actions;
 	}
 
+	/**
+	 * Convert a global node template to a Component from the templates list.
+	 *
+	 * @since 2.10
+	 * @return void
+	 */
 	static public function convert_to_component() {
-		if ( isset( $_GET['convert_to_component'] ) ) {
-			$post_id       = absint( $_GET['post_id'] );
-			$post_type     = $_GET['post_type'];
-			$template_type = $_GET['template_type'];
-			$nonce         = $_GET['component_nonce'];
-
-			if ( wp_verify_nonce( $nonce, 'component_nonce' ) ) {
-				update_post_meta( $post_id, '_fl_builder_template_dynamic_editing', true );
-				$url = add_query_arg( array(
-					'post_type'                => $post_type,
-					'fl-builder-template-type' => $template_type,
-				), admin_url( 'edit.php' ) );
-				wp_redirect( $url );
-				exit;
-			} else {
-				wp_die( 'Unauthorized' );
-			}
+		if ( ! isset( $_GET['convert_to_component'] ) ) {
+			return;
 		}
+
+		$post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
+		$nonce   = isset( $_GET['component_nonce'] ) ? sanitize_text_field( wp_unslash( $_GET['component_nonce'] ) ) : '';
+
+		// Scoped to the post, so a nonce minted for one template can't convert another.
+		if ( ! wp_verify_nonce( $nonce, 'component_nonce_' . $post_id ) ) {
+			wp_die( 'Invalid nonce', '', array( 'response' => 403 ) );
+		}
+
+		if ( ! self::current_user_can_convert_to_component( $post_id ) ) {
+			wp_die( 'Unauthorized', '', array( 'response' => 403 ) );
+		}
+
+		update_post_meta( $post_id, '_fl_builder_template_dynamic_editing', true );
+
+		// The predicate already proved the post type, so don't round-trip the one from the URL.
+		$url = add_query_arg( array(
+			'post_type'                => 'fl-builder-template',
+			'fl-builder-template-type' => isset( $_GET['template_type'] ) ? sanitize_key( $_GET['template_type'] ) : 'layout',
+		), admin_url( 'edit.php' ) );
+		wp_redirect( $url );
+		exit;
 	}
 
 	/**

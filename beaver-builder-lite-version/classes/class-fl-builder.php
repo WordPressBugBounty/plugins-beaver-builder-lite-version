@@ -944,7 +944,9 @@ final class FLBuilder {
 				wp_enqueue_script( 'fl-builder-ui-main-menu', $js_url . 'fl-builder-ui-main-menu.js', array( 'fl-builder-ui' ), $ver );
 				wp_enqueue_script( 'fl-builder-ui-panel-content', $js_url . 'fl-builder-ui-panel-content-library.js', array( 'fl-builder-ui' ), $ver );
 				wp_enqueue_script( 'fl-builder-ui-settings-forms', $js_url . 'fl-builder-ui-settings-forms.js', array(), $ver );
+				wp_enqueue_script( 'fl-builder-ui-settings-header-label', $js_url . 'fl-builder-ui-settings-header-label.js', array(), $ver );
 				wp_enqueue_script( 'fl-builder-ui-settings-copy-paste', $js_url . 'fl-builder-ui-settings-copy-paste.js', array(), $ver );
+				wp_enqueue_script( 'fl-builder-ui-component-copy-paste', $js_url . 'fl-builder-ui-component-copy-paste.js', array( 'fl-builder-ui-settings-copy-paste' ), $ver );
 				wp_enqueue_script( 'fl-builder-ui-pinned', $js_url . 'fl-builder-ui-pinned.js', array(), $ver );
 				wp_enqueue_script( 'fl-builder-revisions', $js_url . 'fl-builder-revisions.js', array(), $ver );
 				wp_enqueue_script( 'fl-builder-search', $js_url . 'fl-builder-search.js', array( 'jquery' ), $ver );
@@ -1232,7 +1234,7 @@ final class FLBuilder {
 				$wp_admin_bar->add_node( array(
 					'parent' => 'fl-builder-frontend-edit-link',
 					'id'     => 'fl-builder-frontend-duplicate-link',
-					// translators: %s: post type
+					// translators: %s: item type being duplicated
 					'title'  => sprintf( __( 'Duplicate %s', 'fl-builder' ), $singular_name ),
 					'href'   => $url,
 					'meta'   => array(
@@ -2542,7 +2544,12 @@ final class FLBuilder {
 	}
 
 	/**
-	 * Renders the markup for the icon selector.
+	 * Renders the markup for the legacy (jQuery) icon selector.
+	 *
+	 * The builder UI itself now uses the React icon picker and no longer
+	 * triggers this. Both the method and its `render_icon_selector` AJAX
+	 * action are kept for backward compatibility with any third party that
+	 * still calls them directly.
 	 *
 	 * @since 1.0
 	 * @return array

@@ -37,6 +37,26 @@ final class FLBuilderColor {
 	}
 
 	/**
+	 * Builds the CSS var for a WordPress preset color with the palette value as its fallback, so the color still renders when a plugin strips core's global styles.
+	 *
+	 * @since 2.12
+	 * @param array $color A theme.json palette entry with slug and color keys.
+	 * @return string
+	 */
+	static public function preset_color_var( array $color ): string {
+		$var         = 'var(--wp--preset--color--' . _wp_to_kebab_case( $color['slug'] );
+		$fallback    = isset( $color['color'] ) ? trim( self::normalize_color_value( $color['color'] ) ) : '';
+		$is_balanced = substr_count( $fallback, '(' ) === substr_count( $fallback, ')' );
+		$is_safe     = '' !== $fallback && $is_balanced && ! preg_match( '/[;{}<>]/', $fallback );
+
+		if ( ! $is_safe ) {
+			return $var . ')';
+		}
+
+		return $var . ', ' . $fallback . ')';
+	}
+
+	/**
 	 * Converts a hex string into an array of RGB values.
 	 *
 	 * @since 1.0

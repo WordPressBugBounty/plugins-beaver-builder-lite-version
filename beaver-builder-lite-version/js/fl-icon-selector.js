@@ -1,7 +1,11 @@
-(function($){
+( function( $ ) {
 
 	/**
-	 * Helper class for the icon selector lightbox.
+	 * Thin bridge to the React icon picker (FL.controls.openIconPicker).
+	 *
+	 * The public open( callback ) contract is preserved for back compat — callers
+	 * (FLBuilder and third parties) are unchanged. The previous AJAX-rendered
+	 * FLLightbox UI has been replaced by the React picker mounted on demand.
 	 *
 	 * @class FLIconSelector
 	 * @since 1.0
@@ -9,305 +13,83 @@
 	FLIconSelector = {
 
 		/**
-		 * A reference to the lightbox HTML content that is
-		 * loaded via AJAX.
+		 * Close handle for the currently open picker, or null.
 		 *
-		 * @since 1.0
 		 * @access private
-		 * @property {String} _content
+		 * @property {Function|null} _close
 		 */
-		_content    : null,
+		_close: null,
 
 		/**
-		 * A reference to a FLLightbox object.
+		 * Whether the end-of-session close hook has been registered.
 		 *
-		 * @since 1.0
 		 * @access private
-		 * @property {FLLightbox} _lightbox
+		 * @property {Boolean} _hooked
 		 */
-		_lightbox   : null,
+		_hooked: false,
 
 		/**
-		 * A flag for whether the content has already
-		 * been rendered or not.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @property {Boolean} _rendered
-		 */
-		_rendered   : false,
-
-		/**
-		 * The text that is used to filter the selection
-		 * of visible icons.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @property {String} _filterText
-		 */
-		_filterText : '',
-
-		_liveFilterText: '',
-
-		/**
-		 * Opens the icon selector lightbox.
+		 * Opens the icon picker.
 		 *
 		 * @since 1.0
 		 * @method open
-		 * @param {Function} callback A callback that fires when an icon is selected.
+		 * @param {Function} callback Fires with the selected icon class string.
 		 */
-		open: function(callback)
-		{
-			if(!FLIconSelector._rendered) {
-				FLIconSelector._render();
+		open: function( callback ) {
+			FLIconSelector._registerCloseHook();
+
+			// Replace any picker that's already open.
+			if ( FLIconSelector._close ) {
+				FLIconSelector._close();
 			}
 
-			if(FLIconSelector._content === null) {
-
-				FLIconSelector._lightbox.open('<div class="fl-builder-lightbox-loading"></div>');
-
-				FLBuilder.ajax({
-					action: 'render_icon_selector'
-				}, FLIconSelector._getContentComplete);
-			}
-			else {
-				FLIconSelector._lightbox.open();
-				$('.fl-icons-filter-text-live', window.parent.document).focus();
-			}
-
-			FLIconSelector._lightbox.on('icon-selected', function(event, icon){
-				FLIconSelector._lightbox.off('icon-selected');
-				FLIconSelector._lightbox.close();
-				callback(icon);
-			});
-		},
-
-		/**
-		 * Renders a new instance of FLLightbox.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @method _render
-		 */
-		_render: function()
-		{
-			FLIconSelector._lightbox = new FLLightbox({
-				className: 'fl-icon-selector'
-			});
-
-			FLIconSelector._rendered = true;
-
-			FLBuilder.addHook( 'endEditingSession', function() {
-				FLIconSelector._lightbox.close()
+			FLIconSelector._close = FL.controls.openIconPicker( function( icon ) {
+				FLIconSelector._close = null;
+				FLIconSelector._updateRecent( icon );
+				callback( icon );
+			}, function() {
+				// Clear the handle on cancel/backdrop dismiss too, for symmetry.
+				FLIconSelector._close = null;
 			} );
 		},
 
 		/**
-		 * Callback for when the lightbox content
-		 * has been returned via AJAX.
+		 * Persists the selected icon to the recent list.
 		 *
 		 * @since 1.0
 		 * @access private
-		 * @method _getContentComplete
-		 * @param {String} response The JSON with the HTML lightbox content.
+		 * @method _updateRecent
+		 * @param {String} icon The selected icon class string.
 		 */
-		_getContentComplete: function(response)
-		{
-			var data = FLBuilder._jsonParse(response);
-
-			FLIconSelector._content = data.html;
-			FLIconSelector._lightbox.setContent(data.html);
-
-			$('.fl-icons-filter-text-live', window.parent.document).on('keyup', $.debounce( 1000, FLIconSelector.livefilter ));
-			$('.fl-icons-filter-text-live', window.parent.document).focus();
-			$('.fl-icons-list i', window.parent.document).on('click', FLIconSelector._select);
-			$('.fl-icon-selector-cancel', window.parent.document).on('click', $.proxy(FLIconSelector._lightbox.close, FLIconSelector._lightbox));
-			FLIconSelector.renderRecent();
-		},
-
-		renderRecent: function() {
-			var recent   = FLBuilderConfig.recentIcons;
-			if ( recent.length < 1 ) {
-				$('.fl-icons-section.recent h2.recent', window.parent.document).hide();
-				return false;
-			}
-			$('.fl-icons-section.recent h2.recent', window.parent.document).show();
-			$('.fl-icons-section.recent', window.parent.document).show()
-			$('.recent-icons', window.parent.document).html('');
-			$.each(recent, function( i, icon ) {
-				$('.recent-icons', window.parent.document).append( '<i class="' + icon + '"></i>');
-			});
-			$('.recent-icons', window.parent.document).show();
-			$('.recent-icons i', window.parent.document).on('click', FLIconSelector._select);
-
-			// check if recent icons have ::before, if they dont the css for set is missing, so hide icon
-			var recents = $('.recent-icons i', window.parent.document);
-			$.each( recents, function( i,icon ) {
-				var str = window.parent.getComputedStyle($(icon)[0], ':before').getPropertyValue('content');
-				if ( 'none' == str ) {
-					$(icon).hide();
-				}
-			});
-		},
-
-		livefilter: function() {
-			var text = $( '.fl-icons-filter-text-live', window.parent.document ).val();
-
-			if ( text === FLIconSelector._liveFilterText ) {
-				return false;
-			}
-
-			$( '.fl-icons-section.results', window.parent.document ).html('')
-
-			if ( '' === text ) {
-				FLIconSelector._liveFilterText = '';
-				$( '.fl-icons-section', window.parent.document ).show();
-				FLIconSelector.renderRecent();
-			} else {
-				$('.fl-icons-section.recent', window.parent.document).hide();
-				$('.fl-icons-section.all-icons', window.parent.document).hide()
-				$('.fl-icons-section.results', window.parent.document).html('<i class="fas fa-spinner fa-spin"></i>')
-				FLIconSelector._liveFilterText = text;
-
-				FLBuilder.ajax({
-					action: 'query_icons',
-					text: text
-				}, FLIconSelector._query_result);
-
-			}
-		},
-
-		_query_result: function(result) {
-
-			var results = $('.fl-icons-section.results', window.parent.document),
-				   html = '';
-
-			if ( ! result || '[]' === result ) {
-				html = '<h2>No Icons Found</h2>'
-				FLIconSelector.renderRecent();
-				results.html(html);
-				results.show();
-				return false;
-			}
-
-			var data = FLBuilder._jsonParse( result ),
-			prefix = '';
-
-			$.each(data, function(i,section) {
-					html += '<h2>' + section.name + '</h2>';
-					$.each(section.data, function( i, icon ) {
-						$.each(icon.styles, function( i,style) {
-							prefix = '';
-							switch( style ) {
-								case 'solid':
-									prefix = 'fas';
-									break;
-								case 'regular':
-									prefix = 'far';
-									break;
-								case 'light':
-									prefix = 'fal';
-									break;
-								case 'duotone':
-									prefix = 'fad';
-									break;
-								case 'thin':
-									prefix = 'fa-thin' // fa6
-									break;
-								case 'brands':
-									prefix = 'fa-brands fab' // fa6 + fa5
-									break;
-								case 'legacy':
-									prefix = section.prefix;
-							}
-							if ( prefix.length > 0 ) {
-								prefix += ' ';
-							}
-							html += '<i class="' + prefix + icon.tag + '" title="' + icon.label + '"></i>';
-						})
-					});
-			})
-
-			results.html(html);
-			results.show();
-			$('.fl-icons-section.results i', window.parent.document).on('click', FLIconSelector._select);
-		},
-
-		/**
-		 * Filters the selection of visible icons based on
-		 * the library select and search input text.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @method _filter
-		 */
-		_filter: function()
-		{
-			var section = $( '.fl-icons-filter-select', window.parent.document ).val(),
-				text    = $( '.fl-icons-filter-text', window.parent.document ).val() || '';
-
-			// Filter sections.
-			if ( 'all' == section ) {
-				$( '.fl-icons-section', window.parent.document ).show();
-			}
-			else {
-				$( '.fl-icons-section', window.parent.document ).hide();
-				$( '.fl-' + section, window.parent.document ).show();
-			}
-
-			// Filter icons.
-			FLIconSelector._filterText = text;
-
-			if ( '' !== text ) {
-				$( '.fl-icons-list i', window.parent.document ).each( FLIconSelector._filterIcon );
-			}
-			else {
-				$( '.fl-icons-list i', window.parent.document ).show();
-			}
-		},
-
-		/**
-		 * Shows or hides an icon based on the filter text.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @method _filterIcon
-		 */
-		_filterIcon: function()
-		{
-			var icon = $( this );
-
-			if ( -1 == icon.attr( 'class' ).indexOf( FLIconSelector._filterText ) ) {
-				icon.hide();
-			}
-			else {
-				icon.show();
-			}
-		},
-
-		/**
-		 * Called when an icon is selected and fires the
-		 * icon-selected event on the lightbox.
-		 *
-		 * @since 1.0
-		 * @access private
-		 * @method _select
-		 */
-		_select: function()
-		{
-			var icon = $(this).attr('class');
-
-			FLBuilder.ajax({
+		_updateRecent: function( icon ) {
+			FLBuilder.ajax( {
 				action: 'recent_icons',
 				icon: icon
-			}, FLIconSelector._updateRecents);
-
-			FLIconSelector._lightbox.trigger('icon-selected', icon);
+			}, function( result ) {
+				FLBuilderConfig.recentIcons = FLBuilder._jsonParse( result );
+			} );
 		},
 
-		_updateRecents: function(result) {
-			FLBuilderConfig.recentIcons = FLBuilder._jsonParse(result);
+		/**
+		 * Closes the picker when the editing session ends. Registered once.
+		 *
+		 * @since 1.0
+		 * @access private
+		 * @method _registerCloseHook
+		 */
+		_registerCloseHook: function() {
+			if ( FLIconSelector._hooked ) {
+				return;
+			}
+			FLIconSelector._hooked = true;
+
+			FLBuilder.addHook( 'endEditingSession', function() {
+				if ( FLIconSelector._close ) {
+					FLIconSelector._close();
+					FLIconSelector._close = null;
+				}
+			} );
 		}
 	};
 
-})(jQuery);
+} )( jQuery );

@@ -489,11 +489,25 @@ final class FLBuilderAJAXLayout {
 
 			// Get the node to render.
 			if ( ! $parent ) {
-				$root      = FLBuilderModel::get_module_parent( 'row', $module );
+				$root = FLBuilderModel::get_module_parent( 'row', $module );
+
+				// The module's direct parent may be a newly-created top-level
+				// module (e.g. a Box created as the default top-level
+				// container) rather than a row descendant.
+				if ( ! $root && $module->parent ) {
+					$direct_parent = FLBuilderModel::get_node( $module->parent );
+
+					if ( $direct_parent && FLBuilderModel::is_root_position_node( $direct_parent ) ) {
+						$root = $direct_parent;
+					}
+				}
+
 				$root      = $root ? $root : $module;
 				$siblings  = FLBuilderModel::get_nodes( 'row' );
 				$render_id = $root->node;
-			} elseif ( 'row' == $parent->type && ! $module->accepts_children() ) {
+			} elseif ( 'row' == $parent->type && ! $module->can_be_top_level() ) {
+				// Same test add_module_parent() uses: only a module that cannot
+				// sit directly in a row was wrapped in a new column group.
 				$root      = FLBuilderModel::get_module_parent( 'column-group', $module );
 				$siblings  = FLBuilderModel::get_nodes( null, $root->parent );
 				$render_id = $root->node;
@@ -516,6 +530,15 @@ final class FLBuilderAJAXLayout {
 			$children  = FLBuilderModel::get_nested_nodes( $root->node );
 			$new_nodes = array_merge( array( $root->node => $root ), $children );
 			$new_nodes = FLBuilderModel::clean_layout_data( $new_nodes );
+
+			// clean_layout_data() strips a module instance's template fields, which a component instance needs in the store; see copy_module().
+			if ( isset( $new_nodes[ $module->node ] ) ) {
+				$new_nodes[ $module->node ]->template_root_node = $module->template_root_node ?? false;
+				$new_nodes[ $module->node ]->template_node_id   = $module->template_node_id ?? '';
+				$new_nodes[ $module->node ]->template_id        = $module->template_id ?? '';
+				$new_nodes[ $module->node ]->template_title     = $module->template_title ?? '';
+				$new_nodes[ $module->node ]->template_url       = $module->template_url ?? '';
+			}
 
 			/**
 			 * Get Siblings who's positions have changed.

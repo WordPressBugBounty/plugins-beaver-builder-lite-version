@@ -1,10 +1,10 @@
 === Beaver Builder Page Builder - Drag and Drop Website Builder ===
 Contributors: justinbusa, RobbyMcCullough, billyyoung, hinampaksh, diegoliv, webmandesign, eugenealegiojo, helgatheviking, ozancanakli, brentjettgmailcom, jproffitt71, brainstormforce, ideaboxcreations, laubsterboy, nikolayyordanov, codente, pross, pedromendonca
 Tags: page builder, beaver builder, landing page, front-end builder, drag and drop editor
-Requires at least: 6.8
+Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.11.2.3
+Stable tag: 2.12.0.2
 License: GPL2+
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ The Professional's Choice for Drag & Drop WordPress Page Building. Fast, Reliabl
 
 = The Professional's Choice for Drag & Drop WordPress Page Building. Fast, Reliable, and Trusted since 2014 =
 
-Beaver Builder is the page builder and website builder that agencies and developers rely on. Create pixel-perfect websites with our visual editor - no coding required. Front-end editing, flexible templates, and enterprise-grade performance.  Try [Beaver Builder Pro](https://www.wpbeaverbuilder.com/pricing/ "Get Beaver Builder Pro") for unlimited sites and premium features.
+Beaver Builder is the page builder and website builder that agencies and developers rely on. Create pixel-perfect websites with our visual editor - no coding required. Front-end editing, flexible templates, and enterprise-grade performance.  [Upgrade to a premium plan](https://www.wpbeaverbuilder.com/pricing/ "Beaver Builder Pricing") for more features.
 
 = What Is The Beaver Builder Page Builder? =
 
@@ -36,31 +36,61 @@ Watch the video below or [try out the demo](https://www.wpbeaverbuilder.com/go/d
 
 There is a huge colony (_yeah, that's the term for a group of beavers_) of "Beaver Builders" that would love to get to know you! If you have questions, a project to show off, or you would like to meet and network with other Beaver Builder users, you'll feel right at home in the [Beaver Builders Facebook Group](http://beaver.builders/wp-repo-fb "Beaver Builders on Facebook") or the [Beaver Builders Slack Channel](https://www.wpbeaverbuilder.com/go/beaver-builders-slack "Beaver Builders on Slack"). Come on by and say hello.
 
-= Page Builder Features =
+= Key Features =
 
-*   Content Modules: Box, Photo, Button, Button Group, Callout, Call to Action, Heading, Icon, Menu, Number Counter, Text Editor, HTML, Audio, Video, & Sidebar.
-*   Full-width, column-based layouts.
-*   Create flexbox and CSS grid layouts with the Box Module. Also included are some Box module presets to get you going faster!
-*   Lightweight and semantic markup for maximum performance.
-*   Photo, color, and video row backgrounds.
-*   Mobile-friendly, responsive layouts.
-*   Add your own CSS classes and IDs.
-*   Use WordPress Widgets and shortcodes.
-*   Works with Pages, Posts, and Custom Post Types.
-*   A friendly and supportive community.
-*   Build your own custom modules.
+*   Front-end drag and drop editor: Build and edit pages visually, right on the front end of your site. No code needed.
+*   Box module layouts: Create flexbox and CSS grid layouts with the Box module, with presets to get you going faster.
+*   Full-width, column-based layouts: Build classic row and column layouts at any width.
+*   Responsive editing: Every layout is mobile friendly, with responsive settings for desktop, tablet and phone.
+*   Responsive color and style fields: Set different colors and styles per device on rows and on the Button Group and Icon modules.
+*   Row backgrounds: Use photo, color and video backgrounds on rows.
+*   Icon Picker: Find icons fast with search, categories and grid or list views, powered by Font Awesome 7.3.1.
+*   WordPress Font Library support: Use fonts from the WordPress Font Library in typography fields (WordPress 7.0 and up).
+*   Maintenance Mode and Coming Soon: Put your site in maintenance or coming soon mode from the settings, with a ready-made Maintenance layout template.
+*   Post Settings tab: Edit your page or post info without leaving the editor.
+*   Layout templates: Start from a set of free layout templates, and add one above your existing content instead of replacing it.
+*   Custom node labels: Name your rows, columns and modules, and see those names in the settings header, overlays and Outline Panel.
+*   Auto-wrap dropped modules: A global setting wraps modules dropped on an empty area in a Row or a Box.
+*   Settings snapshots and import/export: Save up to five snapshots of your settings and restore them anytime, or move your settings to another site from the Import / Export tab.
+*   Custom HTML attributes: Add your own attributes to any row, column or module from the Advanced tab.
+*   Custom CSS classes and IDs: Add your own classes and IDs to any part of your layout.
+*   Accessibility improvements: Screen reader text on links that open in a new tab.
+*   Lightweight, semantic markup: Only the assets a layout needs are loaded, so pages stay fast.
+*   Shortcodes: Use shortcodes from your other plugins.
+*   Works with any post type: Use it on pages, posts and custom post types.
+*   Builder Tour: A guided tour to help new users find their way around.
+*   Developer friendly: Extend Beaver Builder with your own code.
+*   Beaver Themer [Premium]: Build headers, footers, archives, post layouts and more.
+*   Beaver Builder Theme [Premium]: A lightweight theme made to work with the builder.
+*   Beaver Builder AI [Premium]: Build and edit layouts with AI.
+*   Full template library [Premium]: Many more layout templates, plus row and module templates.
+*   Save and reuse [Premium]: Save, export and reuse full layouts, rows and modules.
+*   Global colors [Premium]: Save a color palette to use across your site.
+*   Global styles [Premium]: Create styles that apply across all your layouts, including keyboard focus outlines for links, buttons and other interactive elements.
+*   Expert support [Premium]: Help from our support team.
 
-= Premium Features =
+= Modules =
 
-*   Additional modules: Contact Form, Tabs, Slider, Pricing Table, Map, Blog Posts, Subscribe Form and many more.
-*   Beaver Themer Theme Builder.
-*   Beaver Builder Theme.
-*   Expert support from our world-class support team.
-*   Beautiful pre-made layout templates.
-*   Save, export, and reuse full-page layouts, rows, and modules.
-*   Save a Global Color palette.
-*   Create styles that apply globally throughout your Beaver Builder layouts.
-*   Beaver Builder AI.
+*   Box: Flexbox and CSS grid layouts.
+*   Heading: Add headlines.
+*   Text Editor: Just like the WordPress editor.
+*   Photo: Add and style images.
+*   Button: Add a styled button.
+*   Button Group: Add a set of buttons together.
+*   Callout: A heading, text and image or icon in one module.
+*   Call to Action: Prompt visitors to take the next step.
+*   Icon: Add an icon from the icon library.
+*   Star Rating: Show a rating with stars.
+*   Number Counter: Show numbers counting up.
+*   Menu: Add a WordPress menu.
+*   Audio: Add audio files.
+*   Video: Add video to your page.
+*   HTML: Add your own code.
+*   Sidebar: Add a WordPress sidebar.
+*   Popup [Premium]: Build popups right in the builder.
+*   Filter [Premium]: Let visitors filter your content.
+*   Custom [Premium]: Build sections from your own HTML, CSS and JavaScript (requires PHP 8.2+). With Beaver Builder AI, an AI agent can build them for you.
+*   Contact Form, Tabs, Slider, Pricing Table, Map, Blog Posts, Subscribe Form and more [Premium]: Included in every plan (Starter, Plus, Professional and Unlimited).
 
 
 Come by [the Beaver Builder Homepage](https://www.wpbeaverbuilder.com/?utm_medium=bb-lite&utm_source=repo-readme&utm_campaign=repo-homepage-link "Beaver Builder Homepage") to learn more about what our premium features can do for you!
@@ -75,13 +105,13 @@ Don't just take our word for it, here are a few testimonials from happy users an
 
 "Easy to use, fast to get started, real product depth, great support." - David Bressler
 
-= Modules And Widgets =
+= Modules And Shortcodes =
 
-We've loaded Beaver Builder up with a flexible set of content modules to aid you in building stunning layouts and landing pages within an intuitive drag and drop system. Beaver Builder also supports core and third party WordPress widgets and shortcodes, so you can use Beaver Builder with all your _other_ favorite plugins!
+We've loaded Beaver Builder up with a flexible set of content modules to aid you in building stunning layouts and landing pages within an intuitive drag and drop system. Beaver Builder also supports shortcodes from third party plugins, so you can use Beaver Builder with all your _other_ favorite plugins!
 
 = A WordPress Page Builder That Works With Your Theme =
 
-Yep, that's right! Beaver Builder was designed to work with almost any WordPress theme. Try Beaver Builder on your existing website today, or consider upgrading and using Beaver Builder's outstanding framework theme (available in Pro and Agency packages) for your next project.
+Yep, that's right! Beaver Builder was designed to work with almost any WordPress theme. Try Beaver Builder on your existing website today, or consider upgrading and using Beaver Builder's outstanding framework theme (included in every premium plan) for your next project.
 
 = A WordPress Page Builder That's 100% Mobile Friendly =
 

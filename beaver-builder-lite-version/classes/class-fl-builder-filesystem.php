@@ -58,8 +58,9 @@ class FL_Filesystem {
 
 		$wp_filesystem = $this->get_filesystem();
 
-		// Temp file in same directory ensures same filesystem for atomic rename.
-		$temp_path = $path . '.tmp.' . uniqid();
+		// Temp file in same directory ensures same filesystem for atomic rename. The
+		// suffix is random because uniqid() can repeat across processes.
+		$temp_path = $path . '.tmp.' . bin2hex( random_bytes( 8 ) );
 
 		$result = $wp_filesystem->put_contents( $temp_path, $contents, FS_CHMOD_FILE );
 
@@ -68,10 +69,10 @@ class FL_Filesystem {
 			return $this->write_direct( $wp_filesystem, $path, $contents );
 		}
 
-		// Atomic rename (overwrites existing). rename() can fail on network
-		// filesystems (e.g. Pantheon) under concurrency; fall back to a direct
-		// write so the cache still persists instead of never converging.
-		$moved = $wp_filesystem->move( $temp_path, $path, true );
+		// rename() can fail on network filesystems (e.g. Pantheon) under
+		// concurrency; fall back to a direct write so the cache still persists
+		// instead of never converging.
+		$moved = $this->replace_file( $wp_filesystem, $temp_path, $path );
 
 		if ( ! $moved ) {
 			$wp_filesystem->delete( $temp_path );
@@ -79,6 +80,28 @@ class FL_Filesystem {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Replace $path with $temp_path in one step so a concurrent reader never finds
+	 * the destination missing: WP_Filesystem::move() with overwrite deletes it first.
+	 * Native rename() only applies to the direct method; other transports use move().
+	 *
+	 * @since 2.11.2
+	 * @param object $wp_filesystem The WP_Filesystem instance.
+	 * @param string $temp_path     Staged file.
+	 * @param string $path          Destination path.
+	 * @return bool True on success.
+	 */
+	protected function replace_file( $wp_filesystem, string $temp_path, string $path ): bool {
+
+		if ( 'direct' !== $wp_filesystem->method ) {
+			return $wp_filesystem->move( $temp_path, $path, true );
+		}
+
+		// Silenced like core's move(): rename() fails routinely on network filesystems
+		// and the caller falls back to a direct write.
+		return @rename( $temp_path, $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 	}
 
 	/**

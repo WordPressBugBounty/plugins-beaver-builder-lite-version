@@ -40,7 +40,10 @@ final class FLBuilderFontAwesome {
 		$output    = array();
 		$icons     = array();
 		$icon_sets = FLBuilderIcons::get_sets();
-		$enabled   = FLBuilderModel::get_enabled_icons();
+		// Sharp/Sharp Duotone are stored as family flags, not per-weight keys --
+		// get_effective_enabled_icons() expands those into the concrete per-weight
+		// keys matched below (get_enabled_icons() alone never contains them).
+		$enabled   = FLBuilderIcons::get_effective_enabled_icons();
 		$styles    = array();
 
 		foreach ( (array) $enabled as $set ) {
@@ -62,6 +65,30 @@ final class FLBuilderFontAwesome {
 					break;
 				case 'font-awesome-5-thin':
 					$styles[] = 'thin';
+					break;
+				case 'font-awesome-5-sharp-solid':
+					$styles[] = 'sharp-solid';
+					break;
+				case 'font-awesome-5-sharp-regular':
+					$styles[] = 'sharp-regular';
+					break;
+				case 'font-awesome-5-sharp-light':
+					$styles[] = 'sharp-light';
+					break;
+				case 'font-awesome-5-sharp-thin':
+					$styles[] = 'sharp-thin';
+					break;
+				case 'font-awesome-5-sharp-duotone-solid':
+					$styles[] = 'sharp-duotone-solid';
+					break;
+				case 'font-awesome-5-sharp-duotone-regular':
+					$styles[] = 'sharp-duotone-regular';
+					break;
+				case 'font-awesome-5-sharp-duotone-light':
+					$styles[] = 'sharp-duotone-light';
+					break;
+				case 'font-awesome-5-sharp-duotone-thin':
+					$styles[] = 'sharp-duotone-thin';
 					break;
 			}
 		}
@@ -117,7 +144,11 @@ final class FLBuilderFontAwesome {
 		foreach ( $icon_sets as $set ) {
 
 			$icons = array();
-			foreach ( $set['icons'] as $icon ) {
+			// Styled FA sets (thin, sharp, sharp-duotone) register without an inline
+			// icon list -- their icons come from the metadata index, not this legacy
+			// per-set search -- so guard against a missing 'icons' key.
+			$set_icons = isset( $set['icons'] ) ? $set['icons'] : array();
+			foreach ( $set_icons as $icon ) {
 				if ( strstr( strtolower( $icon ), strtolower( $text ) ) ) {
 					$icons[] = array(
 						'tag'    => $icon,
@@ -229,7 +260,7 @@ final class FLBuilderFontAwesome {
 	 * Latest supported version.
 	 */
 	public static function latest_supported() {
-		return '7.2.0';
+		return '7.3.1';
 	}
 
 	public static function get_kit_icons() {
@@ -263,7 +294,9 @@ final class FLBuilderFontAwesome {
 			$query = sprintf( '{ me { kit(token:"%s") { name token iconUploads { name } } } }', $token );
 			try {
 				$result = json_decode( fa()->query( $query ) );
-				set_transient( self::$cache_slug, $result );
+				// Cache for a day as a safety net; explicit invalidation happens
+				// on FA option changes and when BB's cache is cleared.
+				set_transient( self::$cache_slug, $result, DAY_IN_SECONDS );
 			} catch ( \Exception $e ) {
 				return false;
 			}
@@ -348,3 +381,4 @@ add_action( 'wp_loaded', function () {
 	FLBuilderFontAwesome::init();
 });
 add_action( 'update_option_font-awesome', array( 'FLBuilderFontAwesome', 'clear_cache' ) );
+add_action( 'fl_builder_cache_cleared', array( 'FLBuilderFontAwesome', 'clear_cache' ) );

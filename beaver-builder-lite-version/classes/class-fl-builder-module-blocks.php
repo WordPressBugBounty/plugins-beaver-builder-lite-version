@@ -399,6 +399,7 @@ class FLBuilderModuleBlocks {
 		wp_enqueue_script( 'fl-builder-responsive-editing', $js_url . 'fl-builder-responsive-editing.js', [], $ver );
 		wp_enqueue_script( 'fl-builder-ui-node-settings', $js_url . 'fl-builder-ui-node-settings.js', array(), $ver );
 		wp_enqueue_script( 'fl-builder-ui-settings-forms', $js_url . 'fl-builder-ui-settings-forms.js', [], $ver );
+		wp_enqueue_script( 'fl-builder-ui-settings-header-label', $js_url . 'fl-builder-ui-settings-header-label.js', [], $ver );
 
 		// Themer Styles
 		if ( defined( 'FL_THEME_BUILDER_CORE_URL' ) ) {

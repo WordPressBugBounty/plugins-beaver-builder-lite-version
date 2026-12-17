@@ -347,9 +347,11 @@
 			// fl_builder_dynamic_node_tabs_config filter can mount its editor.
 			// Modules that don't opt in are unaffected: the flag defaults to false,
 			// so the condition below evaluates exactly as it did before.
+			// Container modules (Box, Popup) skip the notice too: their editable
+			// fields can all be on child modules, which the server collects.
 			const moduleConfig = ( FLBuilderSettingsConfig.modules || {} )[ nodeData.type ] || {};
 
-			if ( nodeType === 'module' && nodeData.type !== 'box' && ! dynamicFields && ! moduleConfig.ownsInstanceEditor && FLBuilderConfig.postType !== 'fl-builder-template' ) {
+			if ( nodeType === 'module' && nodeData.type !== 'box' && ! moduleConfig.acceptsChildren && ! dynamicFields && ! moduleConfig.ownsInstanceEditor && FLBuilderConfig.postType !== 'fl-builder-template' ) {
 				const notice = FLBuilderStrings.dynamicNodeEmpty.replace( 'TEMPLATE_URL', nodeData.templateUrl );
 
 				FLBuilder._showModuleSettings( {

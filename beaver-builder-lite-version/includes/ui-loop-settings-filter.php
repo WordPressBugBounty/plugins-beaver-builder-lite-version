@@ -312,7 +312,7 @@ do_action( 'fl_builder_loop_settings_before_form', $settings );
 				'action'   => 'fl_as_posts',
 				'data'     => $slug,
 				'label'    => $type->label,
-				/* translators: %s: type label */
+				/* translators: %s: post type or taxonomy label */
 				'help'     => sprintf( __( 'Enter a list of %1$s.', 'fl-builder' ), $type->label ),
 				'matching' => true,
 			), $settings, $data );
@@ -339,7 +339,7 @@ do_action( 'fl_builder_loop_settings_before_form', $settings );
 					'action'   => 'fl_as_terms',
 					'data'     => $tax_slug,
 					'label'    => $tax->label,
-					/* translators: %s: tax label */
+					/* translators: %s: post type or taxonomy label */
 					'help'     => sprintf( __( 'Enter a list of %1$s.', 'fl-builder' ), $tax->label ),
 					'matching' => true,
 				), $field_settings, $data );

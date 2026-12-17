@@ -1,3 +1,11 @@
+<?php
+/**
+ * Legacy (jQuery) icon-selector markup. As of 2.9 the builder uses the React
+ * icon picker; this template is only reached via the retained, BC-only
+ * FLBuilderUISettingsForms::render_icon_selector() and is no longer part of the
+ * builder UI flow.
+ */
+?>
 <div class="fl-icons-filter">
 	<input type="text" class="fl-icons-filter-text-live" placeholder="<?php _e( 'Search Icons', 'fl-builder' ); ?>" />
 </div>

@@ -9,7 +9,7 @@
 
 			$linear_gradient_id = "fl-row-$id-$prefix-linear-gradient";
 			$radial_gradient_id = "fl-row-$id-$prefix-radial-gradient";
-			$gradient_settings  = $settings->{ $prefix . 'fill_gradient' };
+			$gradient_settings  = FLBuilderArt::get_shape_gradient( $settings, $prefix );
 			$colors             = $gradient_settings['colors'];
 			$stops              = $gradient_settings['stops'];
 

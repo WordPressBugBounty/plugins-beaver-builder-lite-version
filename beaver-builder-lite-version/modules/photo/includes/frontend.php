@@ -12,7 +12,9 @@ $wrapper_attrs = [
 	'class' => $module->get_wrapper_classes(),
 ];
 
-if ( false === strpos( $attrs, 'loading=' ) && false === strpos( $attrs, 'no-lazy' ) ) {
+$no_lazy = false === strpos( $attrs, 'loading=' ) && false === strpos( $attrs, 'no-lazy' );
+$no_lazy = $no_lazy && ( ! isset( $settings->class ) || false === strpos( $settings->class, 'no-lazy' ) );
+if ( $no_lazy ) {
 	$attrs = rtrim( $attrs ) . ' ' . FLBuilderUtils::img_lazyload( 'lazy' );
 }
 

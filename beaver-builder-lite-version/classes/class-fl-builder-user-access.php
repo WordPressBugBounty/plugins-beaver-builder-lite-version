@@ -9,6 +9,13 @@
 final class FLBuilderUserAccess {
 
 	/**
+	 * Name of the filter that decides current_user_can(); defined so a consumer can detect the seam.
+	 *
+	 * @since 2.12
+	 */
+	const CURRENT_USER_CAN_FILTER = 'fl_builder_user_access_current_user_can';
+
+	/**
 	 * An array of registered data for each setting.
 	 *
 	 * @since 1.10
@@ -247,7 +254,32 @@ final class FLBuilderUserAccess {
 	 * @return bool
 	 */
 	static public function current_user_can( $key ) {
-		$user     = wp_get_current_user();
+		$user = wp_get_current_user();
+		$can  = self::roles_can( $user, $key );
+
+		/**
+		 * Filters whether the current user has access to a builder feature, after the saved roles decide.
+		 *
+		 * Runs for every key, unknown keys included. On multisite, `$user` may carry the
+		 * `administrator` role BB appends for a super admin.
+		 *
+		 * @since 2.12
+		 * @param bool    $can  Whether the user's roles grant access to the feature.
+		 * @param string  $key  The feature key being checked.
+		 * @param WP_User $user The current user.
+		 */
+		return (bool) apply_filters( self::CURRENT_USER_CAN_FILTER, $can, $key, $user );
+	}
+
+	/**
+	 * Checks a user's roles against the saved user access settings for a feature key.
+	 *
+	 * @since 2.12
+	 * @param WP_User $user The user to check.
+	 * @param string  $key  The feature key to check.
+	 * @return bool
+	 */
+	private static function roles_can( WP_User $user, $key ): bool {
 		$settings = self::get_saved_settings();
 
 		// Return false if no settings saved.

@@ -217,15 +217,19 @@
   display: grid;
   &.appearance-list {
     --size: 30px;
-    grid-template-columns: minmax(0, var(--size)) minmax(0, 1fr) minmax(0, var(--size));
+    --columns: minmax(0, var(--size)) minmax(0,1fr) minmax(0,var(--size));
+    grid-template-columns: var(--columns);
     grid-auto-rows: minmax(0, var(--size));
     gap: 5px 8px;
+    &:not(.has-delete) {
+      --columns: minmax(0, var(--size)) minmax(0,1fr);
+    }
     & > li {
       grid-template-columns: subgrid;
       grid-column: 1/-1;
       &.ui-sortable-helper {
         display: grid;
-        grid-template-columns: minmax(0, var(--size)) minmax(0, 1fr) minmax(0, var(--size));
+        grid-template-columns: var(--columns);
         gap: 5px 8px;
       }
       .fl-sortable-placeholder {
@@ -1098,6 +1102,57 @@ body div.fl-color-picker-toolbar .picker-input-wrap > input {
   background: var(--fl-controls-platter-bg-color);
   border-radius: var(--fl-controls-radius);
 }
+/*!**********************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/background/layer-connection.scss ***!
+  \**********************************************************************************************************************************************************************************/
+.fl-controls-series .fl-series-item-actions .fl-field-connections-toggle {
+  position: static;
+  width: auto;
+  transform: none;
+  z-index: auto;
+}
+
+.fl-background-layer-connection-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.fl-background-layer-connection-title .dashicons {
+  flex: none;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+.fl-background-layer-connection-title span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+div.fl-background-layer-connection-card {
+  cursor: default;
+}
+
+.fl-background-layer-connection-summary {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.fl-background-layer-connection-summary button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--fl-controls-accent-color);
+  cursor: pointer;
+}
+
+.fl-controls-photo-picker-dialog:focus {
+  outline: none;
+}
 /*!***************************************************************************************************************************************************************************************************!*\
   !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/background/series-definitions/gradient/style.scss ***!
   \***************************************************************************************************************************************************************************************************/
@@ -1166,6 +1221,346 @@ body div.fl-color-picker-toolbar .picker-input-wrap > input {
 }
 .fl-controls-background-gallery-dialog .bg-gallery-item:hover {
   scale: 1.05;
+}
+/*!************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/icon-picker/style.scss ***!
+  \************************************************************************************************************************************************************************/
+.fl-controls-dialog.fl-icon-picker {
+  --fg-color: var(--fl-controls-panel-color);
+  --bg-color: var(--fl-controls-panel-bg-color);
+  --muted: color-mix(in srgb, var(--fg-color) 55%, transparent);
+  --outline: var(--fl-controls-outline-color);
+  --accent: var(--fl-controls-accent-color);
+  --on-accent: #fff;
+  width: min(1100px, 92vw);
+  height: min(760px, 88vh);
+  color: var(--fg-color);
+  background: var(--bg-color);
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fl-controls-dialog.fl-icon-picker::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.fl-icon-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--outline);
+}
+.fl-icon-picker-header .fl-icon-picker-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+.fl-icon-picker-header .fl-icon-picker-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px;
+}
+.fl-icon-picker-header .fl-icon-picker-close:hover {
+  color: var(--fg-color);
+}
+.fl-icon-picker-header .fl-icon-picker-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fl-icon-picker-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.fl-icon-picker-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fl-icon-picker .fl-icon-picker-empty {
+  flex: 1;
+  color: var(--muted);
+  text-align: center;
+  padding: 60px 0;
+}
+
+.fl-icon-picker .fl-icon-picker-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  padding: 60px 0;
+}
+
+.fl-icon-picker .fl-icon-picker-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid color-mix(in srgb, var(--fg-color) 25%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: fl-icon-picker-spin 0.7s linear infinite;
+}
+
+@keyframes fl-icon-picker-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/*!**************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/icon-picker/sidebar.scss ***!
+  \**************************************************************************************************************************************************************************/
+.fl-icon-picker-sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--outline);
+  overflow-y: auto;
+  padding: 14px 10px;
+}
+.fl-icon-picker-sidebar .fl-icon-picker-group + .fl-icon-picker-group {
+  margin-top: 18px;
+}
+.fl-icon-picker-sidebar .fl-icon-picker-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 10px 8px;
+}
+.fl-icon-picker-sidebar .fl-icon-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--fg-color);
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.fl-icon-picker-sidebar .fl-icon-picker-row:hover {
+  background: color-mix(in srgb, var(--fg-color) 8%, transparent);
+}
+.fl-icon-picker-sidebar .fl-icon-picker-row.is-active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.fl-icon-picker-sidebar .fl-icon-picker-row .fl-icon-picker-row-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+/*!**************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/icon-picker/toolbar.scss ***!
+  \**************************************************************************************************************************************************************************/
+.fl-icon-picker-toolbar {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--outline);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-search {
+  position: relative;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 44px 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--outline);
+  background: color-mix(in srgb, var(--fg-color) 5%, transparent);
+  color: var(--fg-color);
+}
+.fl-icon-picker-toolbar .fl-icon-picker-search .fl-icon-picker-search-hint {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-view-toggle {
+  display: flex;
+  gap: 4px;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-view-toggle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--outline);
+  background: none;
+  color: var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-view-toggle button.is-active {
+  color: var(--fg-color);
+  border-color: var(--accent);
+}
+.fl-icon-picker-toolbar .fl-icon-picker-chips {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-chips .fl-icon-picker-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--outline);
+  background: none;
+  color: var(--fg-color);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fl-icon-picker-toolbar .fl-icon-picker-chips .fl-icon-picker-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+/*!**************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/icon-picker/results.scss ***!
+  \**************************************************************************************************************************************************************************/
+.fl-icon-picker-subset-note {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 14px 20px 0;
+}
+
+.fl-icon-picker-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px;
+}
+.fl-icon-picker-results .fl-icon-picker-section + .fl-icon-picker-section {
+  margin-top: 26px;
+}
+.fl-icon-picker-results .fl-icon-picker-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.fl-icon-picker-results .fl-icon-picker-section-head h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.fl-icon-picker-results .fl-icon-picker-section-head button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+}
+.fl-icon-picker-results .fl-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.fl-icon-picker-results.is-list .fl-icon-picker-grid {
+  grid-template-columns: 1fr;
+}
+.fl-icon-picker-results .fl-icon-picker-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg-color) 4%, transparent);
+  color: var(--fg-color);
+  cursor: pointer;
+}
+.fl-icon-picker-results .fl-icon-picker-icon:hover {
+  border-color: var(--outline);
+}
+.fl-icon-picker-results .fl-icon-picker-icon.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.fl-icon-picker-results .fl-icon-picker-icon i {
+  font-size: 22px;
+}
+.fl-icon-picker-results .fl-icon-picker-icon .fl-icon-picker-icon-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  word-break: break-word;
+}
+.fl-icon-picker-results.is-list .fl-icon-picker-icon {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 10px 14px;
+}
+.fl-icon-picker-results.is-list .fl-icon-picker-icon .fl-icon-picker-icon-label {
+  text-align: left;
+}
+/*!*************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/icon-picker/footer.scss ***!
+  \*************************************************************************************************************************************************************************/
+.fl-icon-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  border-top: 1px solid var(--outline);
+}
+.fl-icon-picker-footer .fl-icon-picker-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg-color);
+}
+.fl-icon-picker-footer .fl-icon-picker-selected.is-empty {
+  color: var(--muted);
+}
+.fl-icon-picker-footer .fl-icon-picker-selected i {
+  font-size: 18px;
+}
+.fl-icon-picker-footer .fl-icon-picker-selected code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.fl-icon-picker-footer .fl-icon-picker-actions {
+  display: flex;
+  gap: 10px;
+}
+.fl-icon-picker-footer .fl-icon-picker-actions button {
+  padding: 9px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.fl-icon-picker-footer .fl-icon-picker-actions .fl-icon-picker-cancel {
+  background: none;
+  border: 1px solid var(--outline);
+  color: var(--fg-color);
+}
+.fl-icon-picker-footer .fl-icon-picker-actions .fl-icon-picker-insert {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--on-accent);
+}
+.fl-icon-picker-footer .fl-icon-picker-actions .fl-icon-picker-insert:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 /*!********************************************************************************************************************************************************************!*\
   !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/controls/components/section/style.scss ***!

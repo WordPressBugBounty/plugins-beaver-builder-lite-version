@@ -770,7 +770,7 @@ class FLBuilderArt {
 							break;
 
 						case 'gradient':
-							$gradient_type = $settings->{ $prefix . 'fill_gradient' }['type'];
+							$gradient_type = self::get_shape_gradient( $settings, $prefix )['type'];
 							$gradient_id   = "fl-row-$id-$prefix-$gradient_type-gradient";
 							FLBuilderCSS::rule( array(
 								'selector' => ".fl-node-$id .fl-builder-$position-edge-layer .fl-shape",
@@ -809,6 +809,29 @@ class FLBuilderArt {
 			'selector'     => ".fl-node-$id .fl-row-content-wrap",
 			'prop'         => 'overflow',
 		) );
+	}
+
+	/**
+	 * Get a shape layer's fill gradient merged over the gradient field's default.
+	 *
+	 * @since 2.12
+	 * @param object $settings Node settings.
+	 * @param string $prefix Layer setting prefix, e.g. 'bottom_edge_'.
+	 * @return array
+	 */
+	static public function get_shape_gradient( object $settings, string $prefix ): array {
+		$defaults     = array(
+			'type'     => 'linear',
+			'angle'    => 90,
+			'position' => 'center center',
+			'colors'   => array( '', '' ),
+			'stops'    => array( 0, 100 ),
+		);
+		$setting_name = $prefix . 'fill_gradient';
+		$stored       = isset( $settings->$setting_name ) ? $settings->$setting_name : '';
+
+		// Matches ui-field-gradient.php, which treats '' as the default and merges partial values over it.
+		return is_array( $stored ) ? array_merge( $defaults, $stored ) : $defaults;
 	}
 
 	/**

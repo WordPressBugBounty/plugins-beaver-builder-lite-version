@@ -772,7 +772,8 @@
 		 */
 		preview: function()
 		{
-			var form     = $('.fl-builder-settings-lightbox .fl-builder-settings', window.parent.document),
+			// Skip nested lightboxes (e.g. field connection settings) so their fields don't overwrite the node's.
+			var form     = $('.fl-builder-settings-lightbox:not([data-parent]) .fl-builder-settings', window.parent.document),
 				nodeId   = form.attr('data-node'),
 				settings = FLBuilder._getSettings(form);
 

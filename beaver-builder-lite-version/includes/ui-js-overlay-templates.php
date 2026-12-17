@@ -4,7 +4,8 @@
 			<div class="fl-block-overlay-actions">
 				<# if ( data.global && ! FLBuilderConfig.userCanEditGlobalTemplates ) { #>
 					<# if ( data.dynamic ) { #>
-						<span class="fl-block-settings fl-tip" title="<?php _e( 'Row Settings', 'fl-builder' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php _e( 'Row Settings', 'fl-builder' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -37,7 +38,8 @@
 					<# } #>
 
 					<span class="fl-builder-has-submenu fl-builder-submenu-hover">
-						<span class="fl-block-settings fl-tip" title="<?php _e( 'Row Settings', 'fl-builder' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php _e( 'Row Settings', 'fl-builder' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -66,6 +68,15 @@
 											<# } #>
 										</a>
 									</li>
+									<# if ( data.dynamic ) { #>
+									<li class="fl-builder-submenu-sep">
+										<div></div>
+									</li>
+									<li><a class="fl-builder-submenu-link fl-row-quick-copy-component" href="javascript:void(0);"><?php _e( 'Copy Component Settings', 'fl-builder' ); ?></a></li>
+									<# if ( 'undefined' !== typeof FLBuilderComponentCopyPaste && FLBuilderComponentCopyPaste.canPaste( data.node ) ) { #>
+									<li><a class="fl-builder-submenu-link fl-row-quick-paste-component fl-quick-paste-active" href="javascript:void(0);"><?php _e( 'Paste Component Settings', 'fl-builder' ); ?></a></li>
+									<# } #>
+									<# } #>
 								</ul>
 							<# } else if ( ! data.global || ( data.global && 'row' == FLBuilderConfig.userTemplateType ) ) { #>
 								<ul class="fl-builder-submenu">
@@ -126,7 +137,8 @@
 			<div class="fl-block-overlay-actions">
 				<# if ( data.global && ! FLBuilderConfig.userCanEditGlobalTemplates ) { #>
 					<# if ( data.dynamic ) { #>
-						<span class="fl-block-settings fl-tip" title="<?php _e( 'Column Settings', 'fl-builder' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php _e( 'Column Settings', 'fl-builder' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -159,7 +171,8 @@
 					<# } #>
 
 					<span class="fl-builder-has-submenu fl-builder-submenu-hover">
-						<span class="fl-block-settings fl-tip" title="<?php _e( 'Column Settings', 'fl-builder' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php _e( 'Column Settings', 'fl-builder' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -188,6 +201,15 @@
 											<# } #>
 										</a>
 									</li>
+									<# if ( data.dynamic ) { #>
+									<li class="fl-builder-submenu-sep">
+										<div></div>
+									</li>
+									<li><a class="fl-builder-submenu-link fl-col-quick-copy-component" href="javascript:void(0);"><?php _e( 'Copy Component Settings', 'fl-builder' ); ?></a></li>
+									<# if ( 'undefined' !== typeof FLBuilderComponentCopyPaste && FLBuilderComponentCopyPaste.canPaste( data.node ) ) { #>
+									<li><a class="fl-builder-submenu-link fl-col-quick-paste-component fl-quick-paste-active" href="javascript:void(0);"><?php _e( 'Paste Component Settings', 'fl-builder' ); ?></a></li>
+									<# } #>
+									<# } #>
 								</ul>
 							<# } else if ( ! data.global || ( data.global && 'column' != FLBuilderConfig.userTemplateType ) ) { #>
 								<ul class="fl-builder-submenu fl-block-col-submenu">
@@ -250,7 +272,7 @@
 												<ul class="fl-builder-submenu">
 													<li>
 														<a class="fl-builder-submenu-link fl-block-settings" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-															<?php /* translators: %s: Node type */ ?>
+															<?php /* translators: %s: label of the item whose settings are being shown */ ?>
 															<?php printf( __( '%s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 														</a>
 													</li>
@@ -262,7 +284,7 @@
 													</li>
 													<li>
 														<a class="fl-builder-submenu-link fl-block-copy" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-															<?php /* translators: %s: Node type */ ?>
+															<?php /* translators: %s: item type being duplicated */ ?>
 															<?php printf( __( 'Duplicate %s', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 														</a>
 													</li>
@@ -277,7 +299,7 @@
 													</li>
 													<li>
 														<a class="fl-builder-submenu-link fl-{{data.parentMenu[i].type}}-quick-copy" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-															<?php /* translators: %s: Node type */ ?>
+															<?php /* translators: %s: label of the item whose settings are being copied */ ?>
 															<?php printf( __( 'Copy %s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 														</a>
 													</li>
@@ -297,7 +319,7 @@
 													<# if ( pasteActive ) { #>
 													<li>
 														<a class="fl-builder-submenu-link fl-{{data.parentMenu[i].type}}-quick-paste fl-quick-paste-active" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-															<?php /* translators: %s: Node type */ ?>
+															<?php /* translators: %s: label of the item whose settings are being pasted */ ?>
 															<?php printf( __( 'Paste %s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 														</a>
 													</li>
@@ -385,8 +407,8 @@
 			<div class="fl-block-overlay-actions">
 				<# if ( data.global && ! FLBuilderConfig.userCanEditGlobalTemplates ) { #>
 					<# if ( data.dynamic ) { #>
-						<?php /* translators: %s: module name */ ?>
-						<span class="fl-block-settings fl-tip" title="<?php printf( __( '%s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -431,8 +453,8 @@
 					<# } #>
 
 					<span class="fl-builder-has-submenu fl-builder-submenu-hover">
-						<?php /* translators: %s: module name */ ?>
-						<span class="fl-block-settings fl-tip" title="<?php printf( __( '%s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?><# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #>{{FLBuilderConfig.node_labels_separator}}{{data.nodeLabel}}<# } #>">
+						<?php /* translators: %s: label of the item whose settings are being shown */ ?>
+						<span class="fl-block-settings fl-tip" title="<# if ( data.nodeLabel && ! FLBuilderConfig.node_labels_disabled ) { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.nodeLabel}}' ); ?><# } else { #><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?><# } #>">
 							<svg width="16" height="16" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
 								<path fill="currentColor" d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/>
 							</svg>
@@ -460,15 +482,24 @@
 										<# } #>
 									</a>
 								</li>
+								<# if ( data.dynamic ) { #>
+								<li class="fl-builder-submenu-sep">
+									<div></div>
+								</li>
+								<li><a class="fl-builder-submenu-link fl-module-quick-copy-component" href="javascript:void(0);"><?php _e( 'Copy Component Settings', 'fl-builder' ); ?></a></li>
+								<# if ( 'undefined' !== typeof FLBuilderComponentCopyPaste && FLBuilderComponentCopyPaste.canPaste( data.node ) ) { #>
+								<li><a class="fl-builder-submenu-link fl-module-quick-paste-component fl-quick-paste-active" href="javascript:void(0);"><?php _e( 'Paste Component Settings', 'fl-builder' ); ?></a></li>
+								<# } #>
+								<# } #>
 							</ul>
 						<# } else { #>
 							<ul class="fl-builder-submenu">
-								<?php /* translators: %s: module name */ ?>
+								<?php /* translators: %s: label of the item whose settings are being shown */ ?>
 								<li><a class="fl-builder-submenu-link fl-block-settings" href="javascript:void(0);"><?php printf( __( '%s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?></a></li>
-								<?php /* translators: %s: module name */ ?>
+								<?php /* translators: %s: label of the item whose settings are being copied */ ?>
 								<li><a class="fl-builder-submenu-link fl-module-quick-copy" href="javascript:void(0);"><?php printf( __( 'Copy %s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?></a></li>
 								<# if ( data.moduleType === FLBuilderSettingsCopyPaste._getClipboardType() ) { #>
-									<?php /* translators: %s: module name */ ?>
+									<?php /* translators: %s: label of the item whose settings are being pasted */ ?>
 									<li><a class="fl-builder-submenu-link fl-module-quick-paste fl-quick-paste-active" href="javascript:void(0);"><?php printf( __( 'Paste %s Settings', 'fl-builder' ), '{{data.moduleName}}' ); ?></a></li>
 								<# } #>
 								<# if ( ! data.global ) { #>
@@ -515,7 +546,7 @@
 											<ul class="fl-builder-submenu">
 												<li>
 													<a class="fl-builder-submenu-link fl-block-settings" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-														<?php /* translators: %s: Node type */ ?>
+														<?php /* translators: %s: label of the item whose settings are being shown */ ?>
 														<?php printf( __( '%s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 													</a>
 												</li>
@@ -527,7 +558,7 @@
 												</li>
 												<li>
 													<a class="fl-builder-submenu-link fl-block-copy" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-														<?php /* translators: %s: Node type */ ?>
+														<?php /* translators: %s: item type being duplicated */ ?>
 														<?php printf( __( 'Duplicate %s', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 													</a>
 												</li>
@@ -542,7 +573,7 @@
 												</li>
 												<li>
 													<a class="fl-builder-submenu-link fl-{{data.parentMenu[i].type}}-quick-copy" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-														<?php /* translators: %s: Node type */ ?>
+														<?php /* translators: %s: label of the item whose settings are being copied */ ?>
 														<?php printf( __( 'Copy %s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 													</a>
 												</li>
@@ -562,7 +593,7 @@
 												<# if ( pasteActive ) { #>
 												<li>
 													<a class="fl-builder-submenu-link fl-{{data.parentMenu[i].type}}-quick-paste fl-quick-paste-active" data-target-node="{{data.parentMenu[i].node}}" href="javascript:void(0);">
-														<?php /* translators: %s: Node type */ ?>
+														<?php /* translators: %s: label of the item whose settings are being pasted */ ?>
 														<?php printf( __( 'Paste %s Settings', 'fl-builder' ), '{{data.parentMenu[i].name}}' ); ?>
 													</a>
 												</li>

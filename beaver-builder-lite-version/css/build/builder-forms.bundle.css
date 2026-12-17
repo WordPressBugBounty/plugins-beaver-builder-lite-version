@@ -2537,18 +2537,35 @@ li.as-result-item em {
 /* Ordering Fields
 ------------------------------------------------------ */
 .fl-ordering-field-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   background: #fff;
   border: 1px solid #dfdfdf;
   border-radius: 3px;
   cursor: move;
   margin-bottom: 5px;
-  padding: 5px 10px;
+  padding: 8px 10px;
+  transition: border-color 0.15s ease;
 }
 
-.fl-ordering-field-option .fa {
-  color: #ccc;
-  float: right;
-  line-height: 16px;
+.fl-ordering-field-option:hover {
+  border-color: #b3bcc6;
+}
+
+.fl-ordering-field-option > i {
+  flex: none;
+  color: #b3bcc6;
+  transition: color 0.15s ease;
+}
+
+.fl-ordering-field-option:hover > i {
+  color: #5b6673;
+}
+
+.fl-ordering-field-option.ui-sortable-helper {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 /* Field Grids (clusters)

@@ -65,6 +65,7 @@
 				template    : '<div class="popover" role="tooltip"> <div class="arrow"></div> <div class="popover-canvas"> <i class="fas fa-times" data-role="end"></i> <h3 class="popover-title"></h3> <div class="popover-content"></div> <div class="popover-navigation clearfix"> <button class="fl-builder-button fl-builder-button-primary fl-builder-tour-next" data-role="next">' + FLBuilderStrings.tourNext + '</button> </div> </div> </div>',
 				steps       : [
 					{
+						key         : 'templates',
 						animation   : false,
 						element     : '.fl-builder--content-library-panel',
 						placement   : panelPlacement,
@@ -76,6 +77,7 @@
 						},
 					},
 					{
+						key         : 'add-rows',
 						animation   : false,
 						element     : '.fl-builder--content-library-panel',
 						placement   : panelPlacement,
@@ -87,6 +89,7 @@
 						}
 					},
 					{
+						key         : 'add-content',
 						animation   : false,
 						element     : '.fl-builder--content-library-panel',
 						placement   : panelPlacement,
@@ -98,6 +101,7 @@
 						}
 					},
 					{
+						key         : 'edit-content',
 						animation   : false,
 						element     : isIFrameUI ? '.fl-builder-ui-iframe-canvas' : '.fl-row.fl-builder-tour-demo-content',
 						placement   : 'top',
@@ -113,6 +117,7 @@
 						}
 					},
 					{
+						key         : 'edit-content-2',
 						animation   : false,
 						element     : isIFrameUI ? '.fl-builder-ui-iframe-canvas' : '.fl-row.fl-builder-tour-demo-content .fl-module-overlay .fl-block-overlay-actions',
 						placement   : 'top',
@@ -128,6 +133,7 @@
 						}
 					},
 					{
+						key         : 'add-content-button',
 						animation   : false,
 						element     : '.fl-builder-content-panel-button',
 						placement   : 'bottom',
@@ -141,6 +147,7 @@
 						}
 					},
 					{
+						key         : 'outline',
 						animation   : false,
 						element     : '[title="Outline"]',
 						placement   : 'left',
@@ -152,6 +159,7 @@
 						}
 					},
 					{
+						key         : 'tools',
 						animation   : false,
 						element     : '.fl-builder-bar-title',
 						placement   : 'bottom',
@@ -163,6 +171,7 @@
 						}
 					},
 					{
+						key         : 'done',
 						animation   : false,
 						element     : '.fl-builder-done-button',
 						placement   : 'bottom',
@@ -173,6 +182,7 @@
 						}
 					},
 					{
+						key         : 'finished',
 						animation   : false,
 						orphan      : true,
 						backdrop    : true,
@@ -185,12 +195,179 @@
 
 			// Remove the first step if no templates.
 			if ( 'disabled' == FLBuilderConfig.enabledTemplates ) {
-				config.steps.shift();
+				FLBuilderTour._removeStep( config.steps, 'templates' );
 			}
 			else if ( 'fl-builder-template' == FLBuilderConfig.postType ) {
-				config.steps.shift();
+				FLBuilderTour._removeStep( config.steps, 'templates' );
 			}
+
+			FLBuilderTour._addBarButtonSteps( config.steps );
+			FLBuilderTour._updateToolsStep( config.steps );
+
 			return config;
+		},
+
+		/**
+		 * Returns the index of a step by key or -1 if not found.
+		 * Steps use key instead of id because Bootstrap Tour uses
+		 * id for the popover's DOM id.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _getStepIndex
+		 * @param {Array} steps
+		 * @param {String} key
+		 * @return {Number}
+		 */
+		_getStepIndex: function( steps, key )
+		{
+			for ( var i = 0; i < steps.length; i++ ) {
+				if ( key === steps[ i ].key ) {
+					return i;
+				}
+			}
+			return -1;
+		},
+
+		/**
+		 * Removes a step by key.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _removeStep
+		 * @param {Array} steps
+		 * @param {String} key
+		 */
+		_removeStep: function( steps, key )
+		{
+			var index = FLBuilderTour._getStepIndex( steps, key );
+
+			if ( -1 !== index ) {
+				steps.splice( index, 1 );
+			}
+		},
+
+		/**
+		 * Adds steps for the optional buttons in the builder bar after
+		 * the Add Content button step, for each button that is in the bar.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _addBarButtonSteps
+		 * @param {Array} steps
+		 */
+		_addBarButtonSteps: function( steps )
+		{
+			var index    = FLBuilderTour._getStepIndex( steps, 'add-content-button' ),
+				barSteps = [
+					FLBuilderTour._getAIChatStep(),
+					FLBuilderTour._getAssistantStep(),
+					FLBuilderTour._getQueryMonitorStep()
+				];
+
+			for ( var i = 0; i < barSteps.length; i++ ) {
+				if ( ! barSteps[ i ] || ! $( barSteps[ i ].element ).length ) {
+					continue;
+				}
+
+				steps.splice( ++index, 0, $.extend( {
+					animation   : false,
+					placement   : 'bottom',
+					onShow      : function() {
+						FLBuilderTour._dimSection( 'body' );
+					}
+				}, barSteps[ i ] ) );
+			}
+		},
+
+		/**
+		 * Returns the AI Chat button step or null if chat is not available.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _getAIChatStep
+		 * @return {Object|null}
+		 */
+		_getAIChatStep: function()
+		{
+			var data = window.FLDesignSystemBeaverBuilder;
+
+			// The AI plugin only adds the button for these flags, but the button
+			// is checked too so the step is skipped if its markup ever changes.
+			if ( ! data || ! data.canUseChat || ! data.chatEnabled ) {
+				return null;
+			}
+
+			return {
+				key         : 'ai-chat',
+				element     : '.fl-builder-bar-actions [title="AI Chat"]',
+				title       : FLBuilderStrings.tourAIChatTitle,
+				// A function so a restarted tour reads the current key state.
+				content     : function() {
+					return window.FLDesignSystemBeaverBuilder.hasAiKey ? FLBuilderStrings.tourAIChat : FLBuilderStrings.tourAIChatNoKey;
+				}
+			};
+		},
+
+		/**
+		 * Returns the Assistant button step. The bundled Assistant shows
+		 * this button as Cloud and the Assistant plugin as Assistant.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _getAssistantStep
+		 * @return {Object}
+		 */
+		_getAssistantStep: function()
+		{
+			var isCloud = FLBuilderConfig.isBBExtension;
+
+			return {
+				key         : 'assistant',
+				element     : '.fl-builder-fl-assistant-button',
+				title       : isCloud ? FLBuilderStrings.tourCloudTitle : FLBuilderStrings.tourAssistantTitle,
+				content     : isCloud ? FLBuilderStrings.tourCloud : FLBuilderStrings.tourAssistant
+			};
+		},
+
+		/**
+		 * Returns the Query Monitor button step.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _getQueryMonitorStep
+		 * @return {Object}
+		 */
+		_getQueryMonitorStep: function()
+		{
+			return {
+				key         : 'query-monitor',
+				element     : '.fl-builder-query-monitor-button',
+				title       : FLBuilderStrings.tourQueryMonitorTitle,
+				content     : FLBuilderStrings.tourQueryMonitor
+			};
+		},
+
+		/**
+		 * Mentions the Design System in the Tools step when it
+		 * is in the Tools menu.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _updateToolsStep
+		 * @param {Array} steps
+		 */
+		_updateToolsStep: function( steps )
+		{
+			var items = FLBuilderConfig.mainMenu.main.items,
+				index = FLBuilderTour._getStepIndex( steps, 'tools' );
+
+			for ( var key in items ) {
+				if ( 'showDesignSystemPanel' === items[ key ].eventName ) {
+					steps[ index ].content = FLBuilderStrings.tourToolsButtonDesignSystem;
+					return;
+				}
+			}
 		},
 
 		/**

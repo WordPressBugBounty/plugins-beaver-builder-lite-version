@@ -1,5 +1,7 @@
 <?php
 
+require_once FL_BUILDER_DIR . 'classes/services/class-fl-builder-mailrelay-api.php';
+
 /**
  * Helper class for the Mailrelay API.
  *
@@ -16,42 +18,12 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 	public $id = 'mailrelay';
 
 	/**
-	 * The API url suffix for this service.
+	 * The most groups Mailrelay returns in one request.
 	 *
-	 * @since 1.5.8
-	 * @access private
-	 * @var string $api_url
+	 * @since TBD
+	 * @var int $groups_per_page
 	 */
-	private $api_url = '/ccm/admin/api/version/2/&type=json';
-
-	/**
-	 * Request data from the third party API.
-	 *
-	 * @since 1.5.4
-	 * @param string $base_url Base URL where API is available
-	 * @param string $method Method to request available from this service.
-	 * @param array $params Data to be passed to API
-	 * @return array|object The API response.
-	 */
-	private function get_api_response( $base_url, $params ) {
-		// Exclude http:// for the specific service
-		$base_url = preg_replace( '#^https?://#', '', $base_url );
-		$response = wp_remote_post( 'https://' . $base_url . $this->api_url, array(
-			'timeout' => 60,
-			'body'    => $params,
-		) );
-
-		if ( is_wp_error( $response ) || ( isset( $response->status ) && 0 == $response->status ) ) {
-			if ( isset( $response->status ) ) {
-				$data = json_decode( $response, true );
-			} else {
-				$data['error'] = $response->get_error_message();
-			}
-		} else {
-			$data = json_decode( wp_remote_retrieve_body( $response ), true );
-		}
-		return $data;
-	}
+	private $groups_per_page = 1000;
 
 	/**
 	 * Test the API connection.
@@ -71,31 +43,31 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 			'error' => false,
 			'data'  => array(),
 		);
+		$host     = FLBuilderMailrelayAPI::normalize_host( (string) ( $fields['api_host'] ?? '' ) );
 
-		// Make sure we have the Host.
-		if ( ! isset( $fields['api_host'] ) || empty( $fields['api_host'] ) ) {
+		if ( '' === $host ) {
 			$response['error'] = __( 'Error: You must provide a Host.', 'fl-builder' );
-		} elseif ( ! isset( $fields['api_key'] ) || empty( $fields['api_key'] ) ) {
-			$response['error'] = __( 'Error: You must provide an API key.', 'fl-builder' );
-		} else { // Try to connect and store the connection data.
-
-			$result = $this->get_api_response( $fields['api_host'], array(
-				'function' => 'getGroups',
-				'apiKey'   => $fields['api_key'],
-				'offset'   => 0,
-				'count'    => 1,
-			) );
-
-			if ( ! isset( $result['error'] ) ) {
-				$response['data'] = array(
-					'api_host' => $fields['api_host'],
-					'api_key'  => $fields['api_key'],
-				);
-			} else {
-				/* translators: %s: error */
-				$response['error'] = sprintf( __( 'Error: Could not connect to Mailrelay. %s', 'fl-builder' ), $result['error'] );
-			}
+			return $response;
 		}
+
+		if ( empty( $fields['api_key'] ) ) {
+			$response['error'] = __( 'Error: You must provide an API key.', 'fl-builder' );
+			return $response;
+		}
+
+		$api    = new FLBuilderMailrelayAPI( $host, $fields['api_key'] );
+		$result = $api->request( 'GET', 'groups?per_page=1' );
+
+		if ( isset( $result['error'] ) ) {
+			/* translators: %s: error */
+			$response['error'] = sprintf( __( 'Error: Could not connect to Mailrelay. %s', 'fl-builder' ), $result['error'] );
+			return $response;
+		}
+
+		$response['data'] = array(
+			'api_host' => $host,
+			'api_key'  => $fields['api_key'],
+		);
 
 		return $response;
 	}
@@ -114,7 +86,7 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 			'class'     => 'fl-builder-service-connect-input',
 			'type'      => 'text',
 			'label'     => __( 'Host', 'fl-builder' ),
-			'help'      => __( 'The host you chose when you signed up for your account. Check your welcome email if you forgot it. Please enter it without the initial http:// (e.g. demo.ip-zone.com).', 'fl-builder' ),
+			'help'      => __( 'The address you use to log in to your Mailrelay account, without the initial https:// (e.g. demo.ipzmarketing.com).', 'fl-builder' ),
 			'preview'   => array(
 				'type' => 'none',
 			),
@@ -125,7 +97,7 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 			'class'     => 'fl-builder-service-connect-input',
 			'type'      => 'text',
 			'label'     => __( 'API Key', 'fl-builder' ),
-			'help'      => __( 'Your API key can be found in your Mailrelay account under Menu > Settings > API access.', 'fl-builder' ),
+			'help'      => __( 'Your API key can be created in your Mailrelay account under Settings > API keys.', 'fl-builder' ),
 			'preview'   => array(
 				'type' => 'none',
 			),
@@ -147,22 +119,26 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 	 */
 	public function render_fields( $account, $settings ) {
 		$account_data = $this->get_account_data( $account );
-		$result       = $this->get_api_response( $account_data['api_host'], array(
-			'function' => 'getGroups',
-			'apiKey'   => $account_data['api_key'],
-		) );
-
-		$response = array(
+		$response     = array(
 			'error' => false,
 			'html'  => '',
 		);
 
+		if ( ! $account_data ) {
+			$response['error'] = __( 'Error: The account is no longer connected.', 'fl-builder' );
+			return $response;
+		}
+
+		$api    = new FLBuilderMailrelayAPI( $account_data['api_host'], $account_data['api_key'] );
+		$result = $api->request( 'GET', 'groups?per_page=' . $this->groups_per_page );
+
 		if ( isset( $result['error'] ) ) {
 			/* translators: %s: error */
-			$response['error'] = sprintf( __( 'Error: Please check your API key. %s', 'fl-builder' ), $result['error'] );
-		} else {
-			$response['html'] = $this->render_list_field( $result['data'], $settings );
+			$response['error'] = sprintf( __( 'Error: Could not load your Mailrelay groups. %s', 'fl-builder' ), $result['error'] );
+			return $response;
 		}
+
+		$response['html'] = $this->render_list_field( $result['data'], $settings );
 
 		return $response;
 	}
@@ -171,12 +147,11 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 	 * Render markup for the list field.
 	 *
 	 * @since 1.5.4
-	 * @param array $lists List data from the API.
+	 * @param array $groups Group data from the API.
 	 * @param object $settings Saved module settings.
 	 * @return string The markup for the list field.
-	 * @access private
 	 */
-	private function render_list_field( $groups, $settings ) {
+	private function render_list_field( array $groups, $settings ): string {
 		ob_start();
 
 		$options = array(
@@ -221,20 +196,23 @@ final class FLBuilderServiceMailrelay extends FLBuilderService {
 
 		if ( ! $account_data ) {
 			$response['error'] = __( 'There was an error subscribing to Mailrelay. The account is no longer connected.', 'fl-builder' );
-		} else {
+			return $response;
+		}
 
-			$result = $this->get_api_response( $account_data['api_host'], array(
-				'function' => 'addSubscriber',
-				'apiKey'   => $account_data['api_key'],
-				'email'    => $email,
-				'name'     => $name,
-				'groups'   => $settings->list_id,
-			) );
+		// The multi-select saves an array, older layouts a single ID; the empty "Choose..." option is dropped.
+		$group_ids = array_values( array_filter( array_map( 'absint', (array) $settings->list_id ) ) );
 
-			if ( isset( $result['error'] ) ) {
-				/* translators: %s: error */
-				$response['error'] = sprintf( __( 'There was an error subscribing to Mailrelay. %s', 'fl-builder' ), $result['error'] );
-			}
+		$api    = new FLBuilderMailrelayAPI( $account_data['api_host'], $account_data['api_key'] );
+		$result = $api->request( 'POST', 'subscribers/sync', array(
+			'email'     => $email,
+			'name'      => $name,
+			'status'    => 'active',
+			'group_ids' => $group_ids,
+		) );
+
+		if ( isset( $result['error'] ) ) {
+			/* translators: %s: error */
+			$response['error'] = sprintf( __( 'There was an error subscribing to Mailrelay. %s', 'fl-builder' ), $result['error'] );
 		}
 
 		return $response;

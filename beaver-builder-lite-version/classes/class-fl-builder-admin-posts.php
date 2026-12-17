@@ -441,7 +441,7 @@ final class FLBuilderAdminPosts {
 						'duplicate_layout' => true,
 						'duplicate_nonce'  => wp_create_nonce( 'duplicate_nonce' ),
 					), admin_url() );
-					/* translators: %s: post type being duplicated */
+					/* translators: %s: item type being duplicated */
 					$duplicate_text = sprintf( __( 'Duplicate %s', 'fl-builder' ), $singular_name );
 					/* translators: %1$s: post type being duplicated: %2$s: Branding name */
 					$duplicate_alt                   = esc_attr( sprintf( __( 'Duplicate %1$s with %2$s', 'fl-builder' ), $singular_name, FLBuilderModel::get_branding() ) );

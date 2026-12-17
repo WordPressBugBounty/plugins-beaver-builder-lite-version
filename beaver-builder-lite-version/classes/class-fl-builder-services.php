@@ -392,12 +392,30 @@ final class FLBuilderServices {
 			$instance  = self::get_service_instance( $service );
 			$response  = $instance->render_fields( $active, $module->settings );
 
-			if ( ! $response['error'] ) {
-				echo $response['html'];
+			// Echo both, matching the account-change AJAX, since a service can return fields alongside an error.
+			echo $response['html'];
+
+			if ( $response['error'] ) {
+				echo self::render_field_error_row( $response['error'] );
 			}
 		}
 
 		return ob_get_clean();
+	}
+
+	/**
+	 * Render a service field error as a settings table row.
+	 *
+	 * @since TBD
+	 * @param string $error The error message.
+	 * @return string The row markup.
+	 */
+	static private function render_field_error_row( string $error ): string {
+		// The field-row class lets the account select's change handler clear this row like any service field.
+		return sprintf(
+			'<tr class="fl-builder-service-field-row"><td class="fl-field-control" colspan="2"><div class="fl-builder-service-error">%s</div></td></tr>',
+			esc_html( $error )
+		);
 	}
 
 	/**

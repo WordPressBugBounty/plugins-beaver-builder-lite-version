@@ -408,6 +408,7 @@ class FLBuilderUISettingsForms {
 				// Cast: the value comes from a module's registration array, so a
 				// third-party module can pass anything truthy here.
 				'ownsInstanceEditor' => (bool) $module->owns_instance_editor,
+				'acceptsChildren'    => $module->accepts_children(),
 			);
 		}
 
@@ -1128,7 +1129,12 @@ class FLBuilderUISettingsForms {
 	}
 
 	/**
-	 * Renders the markup for the icon selector.
+	 * Renders the markup for the legacy (jQuery) icon selector.
+	 *
+	 * The builder UI now uses the React icon picker (fl-controls) and no
+	 * longer triggers this. Retained — along with includes/icon-selector.php
+	 * and the `render_icon_selector` AJAX action — for backward compatibility
+	 * with any third party that calls it directly.
 	 *
 	 * @since 2.0
 	 * @return array

@@ -47,7 +47,7 @@ body[class*="settings_page_fl-builder"] a:hover {
 .fl-settings-heading-text {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 20px;
 }
 .fl-settings-heading-links {
 	display: flex;
@@ -55,7 +55,7 @@ body[class*="settings_page_fl-builder"] a:hover {
 	gap: 8px;
 	padding-left: 2px;
 }
-.fl-settings-heading-links a {
+body[class*="settings_page_fl-builder"] .fl-settings-heading-links a {
 	display: inline-flex;
 	align-items: center;
 	gap: 3px;
@@ -65,7 +65,7 @@ body[class*="settings_page_fl-builder"] a:hover {
 	font-weight: 400;
 	transition: color 0.15s ease;
 }
-.fl-settings-heading-links a:hover {
+body[class*="settings_page_fl-builder"] .fl-settings-heading-links a:hover {
 	color: #EE521F;
 }
 .fl-settings-heading-links a .dashicons {
@@ -342,16 +342,19 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 .fl-settings-nav .fl-settings-save {
 	padding: 8px 0 0;
 }
-.fl-settings-nav .button-primary {
+body[class*="settings_page_fl-builder"] .fl-settings-nav .button-primary {
 	background: #EE521F;
 	border-color: #d4471a;
+	color: #fff;
 	border-radius: 6px;
 	padding: 8px 16px;
+	font-size: 13px;
 	font-weight: 600;
 }
-.fl-settings-nav .button-primary:hover {
+body[class*="settings_page_fl-builder"] .fl-settings-nav .button-primary:hover {
 	background: #d4471a;
 	border-color: #b93c16;
+	color: #fff;
 }
 
 /* Content — open surface, no card
@@ -524,7 +527,8 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 	align-items: start;
 	margin-bottom: 20px;
 }
-.fl-import-export-card {
+.fl-import-export-card,
+.fl-settings-danger-card {
 	background: #fff;
 	border: 1px solid #e0e0e0;
 	border-radius: 10px;
@@ -560,11 +564,31 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 	padding-bottom: 0;
 	border-top: none;
 }
+/* Snapshot name — the field had no styling of its own, so it fell back to
+   WP's bare admin input next to fields that carry the settings treatment. */
+#fl-snapshots-section input[type="text"] {
+	border-radius: 6px;
+	border: 1px solid #c3c4c7;
+	padding: 6px 12px;
+	font-size: 13px;
+	transition: border-color 0.2s ease;
+}
+#fl-snapshots-section input[type="text"]:focus {
+	border-color: #0E5A71;
+	box-shadow: 0 0 0 1px #0E5A71;
+	outline: none;
+}
+#fl-snapshots-section input[type="text"]::placeholder {
+	color: #c3c4c7;
+}
+
 /* Reset Settings accordion */
-.fl-import-export-danger-accordion {
+.fl-import-export-danger-accordion,
+.fl-settings-danger-accordion {
 	max-width: calc(50% - 10px);
 }
-.fl-import-export-danger-toggle {
+.fl-import-export-danger-toggle,
+.fl-settings-danger-toggle {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -580,39 +604,47 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 	user-select: none;
 	transition: background 0.15s ease;
 }
-.fl-import-export-danger-toggle::-webkit-details-marker {
+.fl-import-export-danger-toggle::-webkit-details-marker,
+.fl-settings-danger-toggle::-webkit-details-marker {
 	display: none;
 }
-.fl-import-export-danger-toggle:hover {
+.fl-import-export-danger-toggle:hover,
+.fl-settings-danger-toggle:hover {
 	background: #fdeeed;
 }
-.fl-import-export-danger-toggle .dashicons {
+.fl-import-export-danger-toggle .dashicons,
+.fl-settings-danger-toggle .dashicons {
 	font-size: 16px;
 	width: 16px;
 	height: 16px;
 	transition: transform 0.2s ease;
 	color: #8a1f1f;
 }
-.fl-import-export-danger-accordion[open] > .fl-import-export-danger-toggle .dashicons {
+.fl-import-export-danger-accordion[open] > .fl-import-export-danger-toggle .dashicons,
+.fl-settings-danger-accordion[open] > .fl-settings-danger-toggle .dashicons {
 	transform: rotate(180deg);
 }
-.fl-import-export-danger-accordion[open] > .fl-import-export-danger-toggle {
+.fl-import-export-danger-accordion[open] > .fl-import-export-danger-toggle,
+.fl-settings-danger-accordion[open] > .fl-settings-danger-toggle {
 	border-radius: 10px 10px 0 0;
 	border-bottom: none;
 }
-.fl-import-export-danger-accordion .fl-import-export-card-danger {
+.fl-import-export-danger-accordion .fl-import-export-card-danger,
+.fl-settings-danger-accordion .fl-settings-danger-card {
 	border-color: #dba0a0;
 	border-radius: 0 0 10px 10px;
 	border-top: none;
 	max-width: 100%;
 	margin-bottom: 0;
 }
-.fl-import-export-btn-danger {
+.fl-import-export-btn-danger,
+.fl-settings-btn-danger {
 	background: #b32d2e !important;
 	border-color: #8a1f1f !important;
 	color: #fff !important;
 }
-.fl-import-export-btn-danger:hover {
+.fl-import-export-btn-danger:hover,
+.fl-settings-btn-danger:hover {
 	background: #8a1f1f !important;
 	border-color: #6e1819 !important;
 }
@@ -625,7 +657,8 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 	.fl-import-export-row {
 		grid-template-columns: 1fr;
 	}
-	.fl-import-export-danger-accordion {
+	.fl-import-export-danger-accordion,
+	.fl-settings-danger-accordion {
 		max-width: 100%;
 	}
 }
@@ -677,6 +710,41 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 .fl-icons-set-item .fl-toggle-switch {
 	flex: 1;
 	min-width: 0;
+}
+
+/* Grouped icon-set list: section header per family group */
+.fl-icons-set-group {
+	margin-top: 18px;
+}
+.fl-icons-set-group:first-child {
+	margin-top: 0;
+}
+.fl-icons-set-group-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 4px;
+	padding-bottom: 4px;
+	border-bottom: 1px solid #e0e0e0;
+}
+.fl-icons-set-group-title {
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #646970;
+}
+.fl-icons-set-group-badge {
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: #2271b1;
+	background: #f0f6fc;
+	border: 1px solid #c5d9ed;
+	border-radius: 3px;
+	padding: 1px 6px;
+	line-height: 1.6;
 }
 
 /* Delete link for custom icon sets */
@@ -875,13 +943,14 @@ body[class*="settings_page_fl-builder"] .fl-settings-content .updated {
 
 /* Upload button */
 #fl-icons-form .button[name="fl-upload-icon"] {
-	border-color: #0E5A71;
-	color: #0E5A71;
-	background: transparent;
+	background: #fff;
+	border-color: #dcdcde;
+	color: #50575e;
 }
 #fl-icons-form .button[name="fl-upload-icon"]:hover {
-	background: #0E5A71;
-	color: #fff;
+	background: #f6f7f7;
+	border-color: #c3c4c7;
+	color: #1d2327;
 }
 
 @media (max-width: 782px) {
@@ -1686,17 +1755,17 @@ details.fl-cache-plugins-list[open] ul {
 	background: #f6f7f7;
 }
 .fl-downloads-list a.fl-download-action-primary {
-	background: #EE521F;
-	color: #fff;
-	border-color: #d4471a;
+	background: transparent;
+	color: #EE521F;
+	border-color: #EE521F;
 	font-weight: 600;
-	border-radius: 6px;
+	border-radius: 4px;
 }
 .fl-downloads-list a.fl-download-action-primary:hover,
 .fl-downloads-list a.fl-download-action-primary:focus {
-	background: #d4471a;
-	color: #fff;
-	border-color: #b93c16;
+	background: #fdece5;
+	color: #c9431a;
+	border-color: #d4471a;
 }
 .fl-reinstall-addon {
 	color: #787c82;
@@ -1771,35 +1840,72 @@ details.fl-cache-plugins-list[open] ul {
 }
 .fl-settings-form .button-primary,
 body[class*="settings_page_fl-builder"] .button-primary {
-	background: #EE521F;
-	border-color: #d4471a;
+	background: transparent;
+	border: 1px solid #EE521F;
+	color: #EE521F;
 	border-radius: 6px;
-	padding: 6px 20px;
+	padding: 8px 16px;
 	font-size: 13px;
-	font-weight: 600;
-	line-height: 1.5;
-	min-height: 36px;
+	font-weight: 500;
+	line-height: 1.2;
+	min-height: 0;
+	text-shadow: none;
+	box-shadow: none;
 	transition: all 0.15s ease;
 }
 .fl-settings-form .button-primary:hover,
 body[class*="settings_page_fl-builder"] .button-primary:hover {
-	background: #d4471a;
-	border-color: #b93c16;
+	background: #fdece5;
+	border-color: #d4471a;
+	color: #c9431a;
+	box-shadow: none;
 }
 .fl-settings-form .button-primary:focus,
 body[class*="settings_page_fl-builder"] .button-primary:focus {
+	background: transparent;
+	border-color: #EE521F;
+	color: #EE521F;
+	box-shadow: none;
+}
+body[class*="settings_page_fl-builder"] .button-primary:focus-visible {
+	outline: 2px solid #EE521F;
+	outline-offset: 2px;
+}
+
+/* Hero: the Lite "Learn More" upgrade CTA stays solid. The page class plus the
+   body qualifier outranks the outlined `.button-primary` rules above. */
+body[class*="settings_page_fl-builder"] .fl-upgrade-page-content .button-primary {
+	background: #EE521F;
+	border-color: #d4471a;
+	color: #fff;
+	font-weight: 600;
+}
+body[class*="settings_page_fl-builder"] .fl-upgrade-page-content .button-primary:hover,
+body[class*="settings_page_fl-builder"] .fl-upgrade-page-content .button-primary:focus {
 	background: #d4471a;
 	border-color: #b93c16;
-	box-shadow: 0 0 0 1px #d4471a;
+	color: #fff;
 }
 
 /* Secondary buttons */
-body[class*="settings_page_fl-builder"] .button {
+body[class*="settings_page_fl-builder"] .button:not( .button-primary ) {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	color: #50575e;
 	border-radius: 6px;
-	padding: 6px 16px;
+	padding: 8px 16px;
 	font-size: 13px;
-	min-height: 36px;
+	font-weight: 500;
+	line-height: 1.2;
+	min-height: 0;
+	box-shadow: none;
 	transition: all 0.15s ease;
+}
+body[class*="settings_page_fl-builder"] .button:not( .button-primary ):hover {
+	background: #f6f7f7;
+	border-color: #c3c4c7;
+	color: #1d2327;
+	box-shadow: none;
 }
 
 /* Checkbox & label styling */
@@ -1918,7 +2024,59 @@ body .ms-options-wrap > .ms-options > ul input[type="checkbox"] {
 	margin-bottom: 0;
 	color: #646970;
 }
-.fl-upgrade-page-content ul,
+/* Lite upgrade page */
+.fl-upgrade-page-content .fl-upgrade-intro {
+	font-size: 14px;
+	line-height: 1.6;
+	color: #646970;
+	max-width: 720px;
+}
+.fl-upgrade-features {
+	display: grid;
+	grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	gap: 16px;
+	max-width: 900px;
+	margin: 24px 0;
+}
+@media ( max-width: 600px ) {
+	.fl-upgrade-features {
+		grid-template-columns: 1fr;
+	}
+}
+.fl-upgrade-feature {
+	background: #fff;
+	border: 1px solid #e0e0e0;
+	border-radius: 10px;
+	padding: 20px;
+}
+.fl-upgrade-feature h4 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 6px;
+	font-size: 14px;
+}
+.fl-upgrade-feature-icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	margin: -6px 0 -6px -4px;
+}
+.fl-upgrade-feature p {
+	margin: 0;
+	color: #646970;
+	line-height: 1.5;
+}
+.fl-upgrade-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+.fl-upgrade-page-content .fl-upgrade-reassurance {
+	font-size: 12px;
+	color: #646970;
+}
 .fl-welcome-page-content ul {
 	list-style-type: disc;
 	margin: 15px 0 20px 35px;
@@ -1970,34 +2128,191 @@ body .ms-options-wrap > .ms-options > ul input[type="checkbox"] {
 	margin: 0 0 12px;
 }
 
-/* Feature list (What's New) */
-.fl-welcome-features {
-	list-style: none;
-	margin: 0 0 16px;
+/* What's New: release hero + highlight cards */
+.fl-welcome-whats-new {
 	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
+	overflow: hidden;
 }
-.fl-welcome-features li {
+.fl-welcome-wn-hero {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 32px;
+	align-items: center;
+	padding: 32px;
+	background: linear-gradient(135deg, #eef5f7 0%, #fff 70%);
+	border-bottom: 1px solid #dbe8ec;
+}
+.fl-welcome-whats-new .fl-welcome-wn-eyebrow {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #0E5A71;
+	margin: 0 0 8px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-title {
+	font-size: 28px;
+	line-height: 1.15;
+	font-weight: 700;
+	color: #0E5A71;
+	margin: 0;
+}
+.fl-welcome-whats-new .fl-welcome-wn-name {
+	font-size: 28px;
+	line-height: 1.15;
+	color: #EE521F;
+	margin: 2px 0 14px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-intro {
+	font-size: 14px;
+	line-height: 1.6;
+	color: #50575e;
+	margin: 0 0 20px;
+}
+.fl-welcome-wn-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-link {
+	font-size: 13px;
+	font-weight: 500;
+	color: #EE521F;
+	text-decoration: none;
+}
+.fl-welcome-wn-video {
+	display: block;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 8px 24px rgba(29, 35, 39, 0.14);
+}
+.fl-welcome-wn-video img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.fl-welcome-wn-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 16px;
+	padding: 32px;
+}
+.fl-welcome-wn-card {
+	min-width: 0;
+	padding: 20px;
+	border: 1px solid #e2e4e7;
+	border-radius: 8px;
+	background: #fff;
+}
+.fl-welcome-wn-card--lead {
+	grid-column: span 2;
 	display: flex;
 	align-items: flex-start;
-	gap: 8px;
-	font-size: 13px;
-	color: #3c434a;
-	line-height: 1.5;
+	gap: 24px;
+	background: #f3f8f9;
+	border-color: #c9dde3;
 }
-.fl-welcome-features .dashicons {
-	color: #00a32a;
-	font-size: 18px;
-	width: 18px;
-	height: 18px;
-	flex-shrink: 0;
-	margin-top: 1px;
+.fl-welcome-wn-card-body {
+	flex: 1;
+	min-width: 0;
 }
-.fl-welcome-links {
+.fl-welcome-wn-card-img {
+	flex: 0 0 auto;
+	width: 46%;
+	max-width: 260px;
+	height: auto;
+}
+.fl-welcome-wn-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	margin: 0 0 14px;
+}
+.fl-welcome-wn-icon .dashicons {
+	font-size: 20px;
+	width: 20px;
+	height: 20px;
+}
+.fl-welcome-wn-icon--teal {
+	background: #e3eef1;
+	color: #0E5A71;
+}
+.fl-welcome-wn-icon--orange {
+	background: #fde9e1;
+	color: #d4471a;
+}
+.fl-welcome-wn-icon--gold {
+	background: #fbf0cc;
+	color: #a87f00;
+}
+.fl-welcome-wn-card h4 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #1d2327;
+	margin: 0 0 6px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-card p {
 	font-size: 13px;
+	line-height: 1.55;
 	color: #50575e;
+	margin: 0;
+}
+.fl-welcome-wn-card--lead h4 {
+	font-size: 17px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-card--lead p {
+	font-size: 14px;
+	max-width: 52ch;
+}
+.fl-welcome-whats-new .fl-welcome-wn-tag {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	line-height: 1.6;
+	text-transform: uppercase;
+	text-decoration: none;
+	border-radius: 3px;
+	padding: 1px 6px;
+}
+.fl-welcome-whats-new .fl-welcome-wn-tag--new {
+	background: #fbf0cc;
+	color: #7a5c00;
+}
+.fl-welcome-whats-new .fl-welcome-wn-tag--pro,
+.fl-welcome-whats-new .fl-welcome-wn-tag--pro:hover,
+.fl-welcome-whats-new .fl-welcome-wn-tag--pro:focus {
+	background: #0E5A71;
+	color: #fff;
+}
+@media (max-width: 960px) {
+	.fl-welcome-wn-hero {
+		grid-template-columns: 1fr;
+		padding: 24px;
+	}
+	.fl-welcome-wn-grid {
+		grid-template-columns: 1fr 1fr;
+		padding: 24px;
+	}
+}
+@media (max-width: 600px) {
+	.fl-welcome-wn-grid {
+		grid-template-columns: 1fr;
+	}
+	.fl-welcome-wn-card--lead {
+		grid-column: auto;
+		flex-direction: column;
+	}
+	.fl-welcome-wn-card-img {
+		width: 100%;
+	}
 }
 
 /* Images */
@@ -2542,10 +2857,9 @@ input.fl-module-search:focus {
 	font-style: italic;
 }
 
-/* Hide save button — modules/blocks/post types save via AJAX on toggle */
+/* Hide save button — modules and blocks save via AJAX on toggle */
 #fl-modules-form p.submit,
-#fl-blocks-form p.submit,
-#fl-post-types-form p.submit {
+#fl-blocks-form p.submit {
 	display: none;
 }
 
@@ -2855,6 +3169,7 @@ input.fl-module-search:focus {
 	max-width: 240px;
 	flex-shrink: 0;
 	padding-top: 8px;
+	padding-right: 10px;
 }
 .wrap[class*="fl-settings"] .fl-settings-nav ul {
 	flex-direction: column;
@@ -2976,6 +3291,7 @@ input.fl-module-search:focus {
 		max-width: none;
 		margin: 0 0 24px;
 		padding-top: 0;
+		padding-right: 0;
 	}
 	.wrap[class*="fl-settings"] .fl-settings-nav ul {
 		flex-direction: row;

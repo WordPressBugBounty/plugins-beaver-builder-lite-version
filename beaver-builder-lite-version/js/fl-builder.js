@@ -3108,14 +3108,14 @@
 					if ( ( accepts && accepts.length ) || isTopLevel ) {
 						title = name;
 					} else {
-						title = FLBuilderStrings.newRow;
+						title = 'box' === FLBuilderConfig.global.top_level_container_default ? FLBuilderStrings.newBox : FLBuilderStrings.newRow;
 					}
 				}
 				else if(ui.item.hasClass('fl-builder-block-saved-module')) {
 					title = ui.item.find('.fl-builder-block-title').text();
 				}
 				else {
-					title = FLBuilderStrings.newRow;
+					title = 'box' === FLBuilderConfig.global.top_level_container_default ? FLBuilderStrings.newBox : FLBuilderStrings.newRow;
 				}
 			}
 
@@ -3167,6 +3167,33 @@
 		},
 
 		/**
+		 * Returns the config for a module slug, including unlisted modules.
+		 * Aliases share their module's slug, so the module's own config is preferred.
+		 *
+		 * @since 2.12
+		 * @access private
+		 * @method _getModuleConfigBySlug
+		 * @param {String} slug The module slug.
+		 * @return {Object|undefined}
+		 */
+		_getModuleConfigBySlug: function( slug )
+		{
+			var modules       = FLBuilderConfig.contentItems.module,
+				unlisted      = FLBuilderConfig.unlistedModules || [],
+				matchesSlug   = function( config ) {
+					return slug === config.slug;
+				},
+				matchesModule = function( config ) {
+					return matchesSlug( config ) && ! config.isAlias;
+				};
+
+			// The alias fallback covers a module disabled in settings whose aliases are still listed.
+			return modules.filter( matchesModule ).pop()
+				|| unlisted.filter( matchesModule ).pop()
+				|| modules.filter( matchesSlug ).pop();
+		},
+
+		/**
 		 * Prevents sorting of items that shouldn't be sorted into
 		 * specific areas.
 		 *
@@ -3184,19 +3211,24 @@
 				isModule         	 = item.hasClass( 'fl-builder-block-module' ) || item.hasClass( 'fl-module-sortable-proxy-item' ),
 				isContainerModule	 = parent.data( 'accepts' ),
 				isChildrenWrapper	 = parent.data( 'children-wrapper' ),
-				isParentColGlobal    = parent.closest('.fl-col[data-template-url]').hasClass('fl-node-global'),
+				isContainerContent   = parent.is( '.fl-module[data-accepts] > .fl-module-content' ),
+				isParentColGlobal    = parent.closest('.fl-col[data-template-url], .fl-col[data-template-trashed]').hasClass('fl-node-global'),
 				isParentCol          = parent.hasClass( 'fl-col-content' ),
 				isColTarget          = parent.hasClass( 'fl-col-drop-target' ),
 				isDisabled		  	 = parent.closest( '.fl-node-disabled' ).length > 0,
 				group                = parent.parents( '.fl-col-group:not(.fl-col-group-nested)' ),
 				nestedGroup          = parent.parents( '.fl-col-group-nested' ),
-				itemType			 = item.data( 'type' );
+				itemType			 = item.data( 'type' ),
+				itemConfig           = FLBuilder._getModuleConfigBySlug( itemType ),
+				isContainerTarget    = isContainerModule || isChildrenWrapper || isContainerContent,
+				// The drop target is the container itself or an inner element without data-type (#5799).
+				// Gated because top-level row drop targets also sit inside a module.
+				containerType        = isContainerTarget ? parent.closest( '.fl-module[data-accepts]' ).data( 'type' ) : undefined,
+				containerConfig      = FLBuilder._getModuleConfigBySlug( containerType );
 
 			// Handle container modules.
-			if ( isContainerModule || isChildrenWrapper ) {
-				var config = FLBuilderConfig.contentItems.module.filter( config => itemType === config.slug ).pop()
-					|| ( FLBuilderConfig.unlistedModules || [] ).filter( config => itemType === config.slug ).pop();
-				var accepts = config ? config.accepts : false;
+			if ( isContainerTarget ) {
+				var accepts = containerConfig ? containerConfig.accepts : false;
 
 				// Handle disabled container modules.
 				if ( isDisabled ) {
@@ -3207,22 +3239,19 @@
 					prevent = true;
 				}
 				// Prevent unaccepted nodes in container modules.
-				else if ( 'object' === typeof accepts && accepts.length && ! accepts.includes( itemType ) ) {
+				else if ( Array.isArray( accepts ) && accepts.length && ! accepts.includes( itemType ) ) {
 					prevent = true;
 				}
 			}
 
 			// Prevent modules in unaccepted parents.
 			if ( isModule && 'widget' !== itemType ) {
-				var config = FLBuilderConfig.contentItems.module.filter( config => itemType === config.slug ).pop()
-					|| ( FLBuilderConfig.unlistedModules || [] ).filter( config => itemType === config.slug ).pop();
-				var parents = config ? config.parents : false;
-				var parentType = parent.data( 'type' );
+				var parents = itemConfig ? itemConfig.parents : false;
 
-				if ( 'object' === typeof parents ) {
+				if ( Array.isArray( parents ) ) {
 					if ( 0 === parents.length && ! parent.hasClass( 'fl-row-drop-target' ) ) {
 						prevent = true; // Only allow main layout if no parents are defined.
-					} else if ( parents.length && ! parents.includes( parentType ) ) {
+					} else if ( parents.length && ! parents.includes( containerType ) ) {
 						prevent = true;
 					}
 				}
@@ -3619,7 +3648,7 @@
 				$( '.fl-row:not(.fl-node-global) .fl-col.fl-node-global' ).addClass( 'fl-node-disabled' );
 			}
 
-			let containers = $( '.fl-module.fl-node-global[data-accepts][data-template-url]' );
+			let containers = $( '.fl-module.fl-node-global[data-accepts][data-template-url], .fl-module.fl-node-global[data-accepts][data-template-trashed]' );
 
 			if ( 'module' === FLBuilderConfig.userTemplateType ) {
 				containers = containers.not( '.fl-builder-content > *' );
@@ -3760,6 +3789,45 @@
 			const node = $( '[data-node="' + nodeId + '"]' );
 			const win = window.parent.open( node.attr( 'data-template-url' ) );
 			win.FLBuilderGlobalNodeId = nodeId;
+		},
+
+		/**
+		 * Copy a component instance's own settings override from the wrench
+		 * overlay. Shared across row/column/module — FLBuilderComponentCopyPaste
+		 * derives everything it needs from the node itself.
+		 *
+		 * @since 2.11
+		 */
+		_componentCopySettingsClicked: function()
+		{
+			const menuEl = $( this );
+			const nodeId = menuEl.parents( '[data-node]' ).attr( 'data-node' );
+			const text   = menuEl.text();
+
+			if ( FLBuilderComponentCopyPaste.copy( nodeId ) ) {
+				menuEl.text( FLBuilderStrings.module_import.copied );
+			} else {
+				menuEl.text( FLBuilderStrings.module_import.error );
+			}
+			setTimeout( () => menuEl.text( text ), 1000 );
+		},
+
+		/**
+		 * Paste a component instance's settings override from the wrench
+		 * overlay.
+		 *
+		 * @since 2.11
+		 */
+		_componentPasteSettingsClicked: function()
+		{
+			const menuEl = $( this );
+			const nodeId = menuEl.parents( '[data-node]' ).attr( 'data-node' );
+			const text   = menuEl.text();
+
+			if ( ! FLBuilderComponentCopyPaste.paste( nodeId ) ) {
+				menuEl.text( FLBuilderStrings.module_import.error );
+				setTimeout( () => menuEl.text( text ), 1000 );
+			}
 		},
 
 		/* Rows
@@ -3994,7 +4062,7 @@
 			FLBuilder._newRowPosition = position;
 
 			const actions = FL.Builder.data.getLayoutActions()
-			actions.addRow( cols, position, module )
+			actions.addRow( cols, position, module, response => FLBuilder._addRowComplete( response, position ) )
 		},
 
 		/**
@@ -4005,8 +4073,11 @@
 		 * @access private
 		 * @method _addRowComplete
 		 * @param {String} response The JSON response with the HTML for the new row.
+		 * @param {Number} position Optional. The target position of the new row, passed
+		 * by the caller's own closure. Falls back to the shared _newRowPosition property
+		 * for any external caller still invoking this with a single argument.
 		 */
-		_addRowComplete: function(response)
+		_addRowComplete: function(response, position)
 		{
 			var data 	= 'object' === typeof response ? response : FLBuilder._jsonParse(response),
 				content = $(FLBuilder._contentClass),
@@ -4014,7 +4085,7 @@
 
 			// Add new row info to the data.
 			data.nodeParent 	= content;
-			data.nodePosition 	= FLBuilder._newRowPosition;
+			data.nodePosition 	= 'undefined' === typeof position ? FLBuilder._newRowPosition : position;
 
 			// Render the layout.
 			FLBuilder._renderLayout( data, function(){
@@ -4712,7 +4783,7 @@
 			}
 
 			// bind copy to the el
-			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, 'column', nodeId);
+			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, 'column', nodeId, true);
 		},
 
 		/**
@@ -4758,7 +4829,7 @@
 			}
 
 			// bind copy to the el
-			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, 'column', nodeId);
+			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, 'column', nodeId, true);
 		},
 
 		/**
@@ -5024,14 +5095,19 @@
 		 * @access private
 		 * @method _addColsComplete
 		 * @param {Object|String} response The JSON response with the HTML for the new column(s).
+		 * @param {Number} position Optional. The target position, passed by the caller's own
+		 * closure. Falls back to the shared _newColPosition property for any caller still
+		 * invoking this with a single argument (e.g. the plain "+"-panel column insert, which
+		 * doesn't set position/parent per-request and isn't part of the race this guards against).
+		 * @param {Object} parent Optional. The jQuery parent element, passed the same way.
 		 */
-		_addColsComplete: function( response )
+		_addColsComplete: function( response, position, parent )
 		{
 			var data = 'object' === typeof response ? response : FLBuilder._jsonParse( response ),
 				col = null;
 
-			data.nodeParent   = FLBuilder._newColParent;
-			data.nodePosition = FLBuilder._newColPosition;
+			data.nodeParent   = 'undefined' === typeof parent ? FLBuilder._newColParent : parent;
+			data.nodePosition = 'undefined' === typeof position ? FLBuilder._newColPosition : position;
 
 			// Render the layout.
 			FLBuilder._renderLayout( data, function() {
@@ -5056,23 +5132,26 @@
 		 */
 		_addColGroup: function( nodeId, cols, position, module )
 		{
-			var parent = $( '.fl-node-' + nodeId );
+			var parent = $( '.fl-node-' + nodeId ), newColGroupParent;
+
+			if ( parent.hasClass( 'fl-col' ) ) {
+				newColGroupParent = parent.find( ' > .fl-col-content' );
+			}
+			else {
+				newColGroupParent = parent.find( '.fl-row-content' );
+			}
 
 			// Save the new column group info.
 			FLBuilder._newColGroupPosition = position;
-
-			if ( parent.hasClass( 'fl-col' ) ) {
-				FLBuilder._newColGroupParent = parent.find( ' > .fl-col-content' );
-			}
-			else {
-				FLBuilder._newColGroupParent = parent.find( '.fl-row-content' );
-			}
+			FLBuilder._newColGroupParent   = newColGroupParent;
 
 			// Show the loader.
-			FLBuilder._showNodeLoadingPlaceholder( FLBuilder._newColGroupParent, position );
+			FLBuilder._showNodeLoadingPlaceholder( newColGroupParent, position );
 
 			const actions = FL.Builder.data.getLayoutActions()
-			actions.addColumnGroup( nodeId, cols, position, module )
+			actions.addColumnGroup( nodeId, cols, position, module, response => {
+				FLBuilder._addColGroupComplete( response, position, newColGroupParent )
+			} )
 		},
 
 		/**
@@ -5084,8 +5163,12 @@
 		 * @access private
 		 * @method _addColGroupComplete
 		 * @param {String} response The JSON response with the HTML for the new column group.
+		 * @param {Number} position Optional. The target position, passed by the caller's own
+		 * closure. Falls back to the shared _newColGroupPosition property for any external
+		 * caller still invoking this with a single argument.
+		 * @param {Object} parent Optional. The jQuery parent element, passed the same way.
 		 */
-		_addColGroupComplete: function(response)
+		_addColGroupComplete: function(response, position, parent)
 		{
 			var data    = FLBuilder._jsonParse(response),
 				html    = $(data.html),
@@ -5093,8 +5176,8 @@
 				colId   = html.find('.fl-col').data('node');
 
 			// Add new column group info to the data.
-			data.nodeParent 	= FLBuilder._newColGroupParent;
-			data.nodePosition 	= FLBuilder._newColGroupPosition;
+			data.nodeParent 	= 'undefined' === typeof parent ? FLBuilder._newColGroupParent : parent;
+			data.nodePosition 	= 'undefined' === typeof position ? FLBuilder._newColGroupPosition : position;
 
 			// Render the layout.
 			FLBuilder._renderLayout( data, function(){
@@ -5917,7 +6000,7 @@
 			const type = module.data('type');
 
 			// bind copy to the el
-			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, type, nodeId);
+			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, type, nodeId, true);
 		},
 
 		/**
@@ -5967,7 +6050,7 @@
 			const type = module.data('type');
 
 			// bind copy to the el
-			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, type, nodeId);
+			FLBuilderSettingsCopyPaste._bindCopyToElement(menuEl, type, nodeId, true);
 		},
 
 		/**
@@ -6047,18 +6130,23 @@
 		 */
 		_addModule: function( parent, parentId, type, position, widget, alias )
 		{
+			var newModuleParent, newModulePosition;
+
 			// Show the loader.
 			FLBuilder._showNodeLoadingPlaceholder( parent, position );
 
 			// Save the new module data.
 			if ( parent.hasClass( 'fl-col-group' ) ) {
-				FLBuilder._newModuleParent 	 = null;
-				FLBuilder._newModulePosition = 0;
+				newModuleParent   = null;
+				newModulePosition = 0;
 			}
 			else {
-				FLBuilder._newModuleParent 	 = parent;
-				FLBuilder._newModulePosition = position;
+				newModuleParent   = parent;
+				newModulePosition = position;
 			}
+
+			FLBuilder._newModuleParent   = newModuleParent;
+			FLBuilder._newModulePosition = newModulePosition;
 
 			// Dispatch to layout store
 			const actions = FL.Builder.data.getLayoutActions()
@@ -6066,6 +6154,8 @@
 				widget: typeof widget === 'undefined' ? '' : widget,
 				alias: typeof alias === 'undefined' ? '' : alias,
 				nodePreview: {}
+			}, response => {
+				FLBuilder._addModuleComplete( response, null, newModulePosition, newModuleParent )
 			} )
 		},
 
@@ -6077,28 +6167,35 @@
 		 * @access private
 		 * @method _addModuleComplete
 		 * @param {String} response The JSON encoded response.
+		 * @param {Boolean} showSettingsForm Optional. Whether to show the settings form.
+		 * @param {Number} position Optional. The target position, passed by the caller's own
+		 * closure. Falls back to the shared _newModulePosition property for any external
+		 * caller still invoking this without the new arguments.
+		 * @param {Object} parent Optional. The jQuery parent element, passed the same way.
 		 */
-		_addModuleComplete: function( response, showSettingsForm = null )
+		_addModuleComplete: function( response, showSettingsForm = null, position, parent )
 		{
 			var data = FLBuilder._jsonParse( response );
 			var renderedLayout = false;
+			var resolvedParent   = 'undefined' === typeof parent ? FLBuilder._newModuleParent : parent;
+			var resolvedPosition = 'undefined' === typeof position ? FLBuilder._newModulePosition : position;
 
 			const isDynamicGlobal = data.dynamic;
 			const dynamicFields = data.settings.dynamic_fields;
 
 			if ( false === data ) {
 				FLBuilder.alert( FLBuilderStrings.savedModuleNotExists );
-				FLBuilder._newModuleParent.find( '.fl-builder-node-loading-placeholder' ).remove();
+				resolvedParent.find( '.fl-builder-node-loading-placeholder' ).remove();
 				return false;
 			}
 
 			// Setup a preview layout if we have one.
 			if ( data.layout ) {
-				if ( FLBuilder._newModuleParent ) {
-					FLBuilder._newModuleParent.find( '.fl-builder-node-loading-placeholder' ).remove();
+				if ( resolvedParent ) {
+					resolvedParent.find( '.fl-builder-node-loading-placeholder' ).remove();
 				}
-				data.layout.nodeParent 	 = FLBuilder._newModuleParent;
-				data.layout.nodePosition = FLBuilder._newModulePosition;
+				data.layout.nodeParent 	 = resolvedParent;
+				data.layout.nodePosition = resolvedPosition;
 			}
 
 			// Make sure we have settings before rendering the form.
@@ -6432,6 +6529,26 @@
 		 */
 		_nodeTemplateDragStop: function( e, ui )
 		{
+			// Mirrors the willDropModule carrier in _moduleDragStop. A listener
+			// that handles the drop itself sets intercepted = true, and this
+			// callback stops before creating a node. Every sortable routed here
+			// is a builder-panel list, so ui.item is always a throwaway
+			// .fl-builder-block proxy — never in-layout DOM, which is why
+			// _moduleDragStop's extra guard on that class is a no-op here and is
+			// kept anyway so the two early-outs read the same.
+			var dropCarrier = { intercepted: false, e: e, ui: ui };
+			FLBuilder.triggerHook( 'willDropNodeTemplate', dropCarrier );
+
+			if ( dropCarrier.intercepted ) {
+				FLBuilder._blockDragStop( e, ui );
+				if ( ui.item.hasClass( 'fl-builder-block' ) ) {
+					ui.item.remove();
+				}
+				FLBuilder._resizeLayout();
+				FLBuilder._initDropTargets();
+				return;
+			}
+
 			FLBuilder._blockDragStop( e, ui );
 
 			var item   		= ui.item,
@@ -6440,7 +6557,10 @@
 				position 	= 0,
 				node        = null,
 				action 		= '',
-				callback	= null;
+				callback	= null,
+				resolvedColParent = null,
+				resolvedModuleParent = null,
+				resolvedModulePosition = null;
 
 			// A node template was dropped back into the templates list.
 			if ( parent.hasClass( 'fl-builder-blocks-section-content' ) ) {
@@ -6455,7 +6575,7 @@
 				position = parent.hasClass( 'fl-drop-target-last' ) ? position + 1 : position;
 				parentId = null;
 				action	 = 'render_new_row_template';
-				callback = FLBuilder._addRowComplete;
+				callback = response => FLBuilder._addRowComplete( response, position );
 				FLBuilder._newRowPosition = position;
 				FLBuilder._showNodeLoadingPlaceholder( $( FLBuilder._contentClass ), position );
 			}
@@ -6466,7 +6586,7 @@
 				colGroupId = colGroup.attr( 'data-node' );
 
 				action	 = 'render_new_col_template';
-				callback = FLBuilder._addColsComplete;
+				callback = response => FLBuilder._addColsComplete( response, position, resolvedColParent );
 
 				// Cancel the drop if the sortable is disabled?
 				if ( parent.hasClass( 'fl-sortable-disabled' ) ) {
@@ -6500,13 +6620,9 @@
 					position += 1;
 				}
 
-				if ( parent.hasClass( 'fl-col-group' ) ) {
-					FLBuilder._newColParent   = null;
-				}
-				else {
-					FLBuilder._newColParent   = parent;
-				}
+				resolvedColParent = parent.hasClass( 'fl-col-group' ) ? null : parent;
 
+				FLBuilder._newColParent   = resolvedColParent;
 				FLBuilder._newColPosition = position;
 
 				// Show the loader.
@@ -6516,7 +6632,7 @@
 			else if ( item.hasClass( 'fl-builder-block-saved-module' ) || item.hasClass( 'fl-builder-block-module-template' ) ) {
 
 				action	 = 'render_new_module';
-				callback = response => FLBuilder._addModuleComplete( response, false );
+				callback = response => FLBuilder._addModuleComplete( response, false, resolvedModulePosition, resolvedModuleParent );
 
 				// Cancel the drop if the sortable is disabled?
 				if ( parent.hasClass( 'fl-sortable-disabled' ) ) {
@@ -6572,13 +6688,16 @@
 
 				// Save the new module data.
 				if ( parent.hasClass( 'fl-col-group' ) ) {
-					FLBuilder._newModuleParent 	 = null;
-					FLBuilder._newModulePosition = 0;
+					resolvedModuleParent   = null;
+					resolvedModulePosition = 0;
 				}
 				else {
-					FLBuilder._newModuleParent 	 = parent;
-					FLBuilder._newModulePosition = position;
+					resolvedModuleParent   = parent;
+					resolvedModulePosition = position;
 				}
+
+				FLBuilder._newModuleParent   = resolvedModuleParent;
+				FLBuilder._newModulePosition = resolvedModulePosition;
 
 				// Show the loader.
 				FLBuilder._showNodeLoadingPlaceholder( parent, position );
@@ -6728,6 +6847,7 @@
 				FLBuilder._initOrderingFields();
 				FLBuilder._initTimezoneFields();
 				FLBuilder._initDimensionFields();
+				FLBuilder._initFieldUnitMemory();
 				FLBuilder._initFieldPopupSliders();
 				FLBuilder._initPresetFields();
 				FLBuilder._initModuleMarginPlaceholders();
@@ -6865,8 +6985,11 @@
 				$overflowMenuBtn = $lightbox.find('.fl-builder-settings-tabs-more'),
 				$tabs = $tabWrap.find('a'),
 				shouldEjectRemainingTabs = false,
-				tabsAreaWidth = lightboxWidth - 44, /* 60 is size of "more" btn */
+				tabsAreaWidth = lightboxWidth - 44, /* 44 is size of "more" btn */
 				tabsWidthTotal = 0,
+				// The tab row is a flex row with a gap between tabs, so every
+				// tab costs its own width plus one gap.
+				tabGap = parseFloat( $tabWrap.css('column-gap') ) || 0,
 				tabPadding = isSlim ? ( 5 * 2 ) : ( 10 * 2 );
 
 			// Reset the menu
@@ -6878,47 +7001,91 @@
 			// Measure each tab
 			$tabs.each(function() {
 
-				if ( !$(this).is(":visible") ) {
+				var $tab = $(this);
+
+				if ( !$tab.is(":visible") ) {
 					return true;
 				}
 
 				// Calculate size until too wide for tab area.
 				if ( !shouldEjectRemainingTabs ) {
 
-					// Width of text + padding + bumper space
-					var textWidth = FLBuilder._calculateTextWidth(this);
-					var currentTabWidth = textWidth + tabPadding + 12;
-					tabsWidthTotal += currentTabWidth;
+					var textWidth = FLBuilder._calculateTextWidth( $tab );
+					var currentTabWidth;
+
+					if ( !textWidth ) {
+						// A tab whose title is an icon rather than text (the
+						// design system swaps some titles for an SVG) measures
+						// no text at all, so the constants below undercount it
+						// badly. Measure what actually rendered instead: every
+						// child with its margins (the SVG, plus the error icon
+						// when a field in the tab failed validation) and the
+						// tab's real padding. Nothing is hidden at this point —
+						// the reset above cleared fl-overflowed — so these
+						// values are exact in both slim and normal modes, and
+						// need neither the padding constant nor the bumper.
+						var childrenWidth = 0;
+
+						$tab.children().each(function() {
+							childrenWidth += $(this).outerWidth( true );
+						});
+
+						currentTabWidth = childrenWidth
+							+ ( parseFloat( $tab.css('padding-left') ) || 0 )
+							+ ( parseFloat( $tab.css('padding-right') ) || 0 );
+					} else {
+						// Width of text + padding + bumper space
+						currentTabWidth = textWidth + tabPadding + 12;
+					}
+
+					tabsWidthTotal += currentTabWidth + tabGap;
 
 					if ( tabsWidthTotal >= tabsAreaWidth ) {
 						shouldEjectRemainingTabs = true;
-					} else {
 					}
 				}
 
 				if ( shouldEjectRemainingTabs ) {
 
-					var label = $(this).html(),
-						handle = $(this).attr('href'),
+					var handle = $tab.attr('href'),
+						ariaLabel = $tab.attr('aria-label'),
 						classAttr = "";
 
-					if ( $(this).hasClass('fl-active') ) {
+					if ( $tab.hasClass('fl-active') ) {
 						classAttr = 'fl-active';
 					}
-					if ( $(this).hasClass('error') ) {
+					if ( $tab.hasClass('error') ) {
 						classAttr += ' error';
 					}
 					if ( classAttr !== '' ) {
 						classAttr = 'class="' + classAttr + '"';
 					}
 
-					var $item = $('<a href="' + handle + '" ' + classAttr + '>' + label + '</a>');
+					var $item = $('<a href="' + handle + '" ' + classAttr + '></a>');
+
+					if ( ariaLabel ) {
+						// Soft cross-repo contract: a tab that carries an
+						// aria-label gets a text menu item instead of a copy of
+						// its markup, so an icon-titled tab reads as a word in
+						// the menu. The design system stamps those labels in
+						// custom-module/tab-tooltips.ts. jQuery's .text()
+						// escapes the label for us.
+						$item.text( ariaLabel );
+
+						// The markup copy below carries the error icon along;
+						// the text path has to append its own.
+						if ( $tab.hasClass('error') ) {
+							$item.append('<span class="fl-error-icon"></span>');
+						}
+					} else {
+						$item.html( $tab.html() );
+					}
 
 					$overflowMenu.append( $item );
-					$(this).addClass('fl-overflowed');
+					$tab.addClass('fl-overflowed');
 				} else {
 
-					$(this).removeClass('fl-overflowed');
+					$tab.removeClass('fl-overflowed');
 				}
 
 			});
@@ -6992,6 +7159,7 @@
 			var $lightbox = $('.fl-lightbox:visible', window.parent.document);
 			$lightbox.find('.fl-builder-settings-tabs-overflow-menu').css('display', 'flex');
 			$lightbox.find('.fl-builder-settings-tabs-overflow-click-mask').show();
+			$lightbox.find('.fl-builder-settings-tabs-more').attr('aria-expanded', 'true');
 			this.isShowingSettingsTabsOverflowMenu = true;
 		},
 
@@ -7002,6 +7170,7 @@
 			var $lightbox = $('.fl-lightbox:visible', window.parent.document);
 			$lightbox.find('.fl-builder-settings-tabs-overflow-menu').css('display', 'none');
 			$lightbox.find('.fl-builder-settings-tabs-overflow-click-mask').hide();
+			$lightbox.find('.fl-builder-settings-tabs-more').attr('aria-expanded', 'false');
 			this.isShowingSettingsTabsOverflowMenu = false;
 		},
 
@@ -10515,10 +10684,43 @@
 				weights = FLBuilderFontFamilies.default[ font ];
 			}
 
+			weight = FLBuilder._resolveFontWeight( weights, weight );
+
 			$.each( weights, function( key, value ){
 				var selected = weight === value ? ' selected' : '';
 				selectWeight.append( '<option value="' + value + '"' + selected + '>' + weightMap[ value ] + '</option>' );
 			} );
+		},
+
+		/**
+		 * Picks which weight should be selected when a font family's weight list is
+		 * rebuilt. Keeps the current weight when the new family still offers it.
+		 * Otherwise prefers Normal (400) -- weights are listed ascending, so the first
+		 * entry is usually Thin (100), which is a poor default for a field the user has
+		 * not set a weight on yet. Falls back to the first available weight for the few
+		 * families that have no 400 at all.
+		 *
+		 * @since  2.12
+		 * @access private
+		 * @method _resolveFontWeight
+		 * @param  {Object} weights The weights the selected family offers. Italic stripping
+		 *                          can leave gaps in the source array, so this arrives as
+		 *                          either an array or an object and is normalized here.
+		 * @param  {String} current The weight currently selected in the field.
+		 * @return {String}         The weight that should be selected.
+		 */
+		_resolveFontWeight: function( weights, current ){
+			var available = [];
+
+			$.each( weights, function( key, value ){
+				available.push( value );
+			} );
+
+			if ( -1 !== available.indexOf( current ) ) {
+				return current;
+			}
+
+			return -1 !== available.indexOf( '400' ) ? '400' : available[0];
 		},
 
 		/* Editor Fields
@@ -11116,6 +11318,105 @@
 			}
 
 			return inputs;
+		},
+
+		/**
+		 * Initializes unit memory for all responsive dimension and unit
+		 * fields in a form so a breakpoint's unit that hasn't been
+		 * explicitly chosen by the user falls back to the nearest
+		 * breakpoint that has, instead of showing whatever unit that
+		 * breakpoint's own setting defaults to.
+		 *
+		 * @since  2.11
+		 * @access private
+		 * @method _initFieldUnitMemory
+		 */
+		_initFieldUnitMemory: function() {
+			var form = $( '.fl-builder-settings:visible', window.parent.document );
+
+			form.find( '.fl-field[data-type=dimension], .fl-field[data-type=unit]' ).each( function() {
+				var field = $( this );
+
+				if ( field.find( '.fl-field-responsive-setting' ).length ) {
+					field.find( 'select.fl-field-unit-select' ).on( 'change', FLBuilder._fieldUnitMemoryChanged );
+				}
+			} );
+		},
+
+		/**
+		 * Marks the breakpoint a user just explicitly picked a unit for
+		 * as touched, then cascades the field so any untouched
+		 * breakpoints pick up the change. Runs only in reaction to an
+		 * explicit user edit, never on a plain breakpoint switch —
+		 * every breakpoint's select already exists in the DOM and
+		 * already reflects its own real saved unit, so a switch alone
+		 * must never overwrite one, only an edit should.
+		 *
+		 * @since  2.11
+		 * @access private
+		 * @method _fieldUnitMemoryChanged
+		 */
+		_fieldUnitMemoryChanged: function() {
+			var select = $( this ),
+				field = select.closest( '.fl-field' );
+
+			select.data( 'flUnitTouched', true );
+
+			FLBuilder._cascadeFieldUnitMemory( field );
+		},
+
+		/**
+		 * Cascades a field's explicitly-chosen units forward through
+		 * the breakpoints that were never explicitly touched: large
+		 * falls back to default, medium falls back to large, responsive
+		 * falls back to medium. A breakpoint the user has explicitly
+		 * set a unit for, or that holds a value of its own, is left
+		 * alone, since touched state doesn't survive a panel reopen and
+		 * the select is serialized on save.
+		 *
+		 * Only triggers 'change' (which re-runs the live CSS preview)
+		 * for the currently active breakpoint. Hidden breakpoints still
+		 * get their value updated so they're correct whenever the user
+		 * switches to them, but don't need a preview recompute yet —
+		 * switching breakpoints already re-runs the preview for
+		 * whichever fields become visible (see _previewFields).
+		 *
+		 * @since  2.11
+		 * @access private
+		 * @method _cascadeFieldUnitMemory
+		 * @param {Object} field
+		 */
+		_cascadeFieldUnitMemory: function( field ) {
+			var sizes = [ 'default', 'large', 'medium', 'responsive' ],
+				mode = FLBuilderResponsiveEditing._mode,
+				selects = {};
+
+			sizes.forEach( function( size ) {
+				selects[ size ] = field.find( '.fl-field-responsive-setting-' + size + ' select.fl-field-unit-select' );
+			} );
+
+			for ( var i = 1; i < sizes.length; i++ ) {
+				var select = selects[ sizes[ i ] ],
+					fallback = selects[ sizes[ i - 1 ] ],
+					hasValue = select.closest( '.fl-field-responsive-setting' ).find( 'input[type=number]' ).filter( function() {
+						return '' !== this.value;
+					} ).length > 0;
+
+				if ( ! select.length || ! fallback.length || select.data( 'flUnitTouched' ) || hasValue ) {
+					continue;
+				}
+
+				if ( select.val() !== fallback.val() ) {
+					select.off( 'change', FLBuilder._fieldUnitMemoryChanged );
+					select.val( fallback.val() );
+
+					if ( sizes[ i ] === mode ) {
+						select.trigger( 'change' );
+					}
+
+					select.on( 'change', FLBuilder._fieldUnitMemoryChanged );
+				}
+			}
 		},
 
 		/**

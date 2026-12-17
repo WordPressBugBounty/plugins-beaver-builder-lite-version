@@ -236,14 +236,16 @@ final class FLBuilderMaintenanceMode {
 		// which would make is_post_editable() misreport on non-singular requests and link
 		// to the wrong post. Capture the real editability of the requested page now, while
 		// the original query is still in place, and pin it for the rest of the request.
-		// $wp_the_query is deliberately left on the original request so the link's href
-		// resolves to the requested page rather than the maintenance layout.
+		// Note: $wp_the_query is swapped below (so Design System asset providers and block
+		// template rendering resolve the maintenance layout, not the requested URL); the pin
+		// still keeps a non-singular request from sprouting an edit link. On a singular
+		// request the link's href now resolves to the layout, which is what's on screen.
 		$requested_editable = FLBuilderModel::is_post_editable();
 		add_filter( 'fl_builder_is_post_editable', function () use ( $requested_editable ) {
 			return $requested_editable;
 		} );
 
-		global $wp_query, $post;
+		global $wp_query, $wp_the_query, $post;
 
 		$maintenance_query = new WP_Query(
 			array(
@@ -265,9 +267,16 @@ final class FLBuilderMaintenanceMode {
 			);
 		}
 
-		// Override the main query so the theme renders the maintenance layout.
+		// Override the main query so the maintenance layout renders. Both $wp_query and
+		// $wp_the_query must point at the layout: the theme/block template loader and every
+		// consumer that reads the *real* main query — notably the Design System asset
+		// providers, which resolve which post's DS CSS/fonts to enqueue from
+		// $wp_the_query->post — otherwise resolve the originally-requested URL (e.g. the home
+		// page), which has no design system, and the layout renders unstyled. See issue #5436.
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$wp_query = $maintenance_query;
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$wp_the_query = $maintenance_query;
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$post = $wp_query->post;
 		setup_postdata( $post );
@@ -285,8 +294,13 @@ final class FLBuilderMaintenanceMode {
 
 		// Block/FSE themes use HTML block templates, not PHP files, so locate_template()
 		// always returns empty for them. Return without exiting so WordPress's own block
-		// template loader runs with the overridden $wp_query pointing to the maintenance layout.
+		// template loader runs with the overridden query pointing to the maintenance layout.
 		if ( wp_is_block_theme() ) {
+			// Returning (not exiting) leaves the rest of the template_redirect chain to run.
+			// With $wp_the_query now on the layout but the requested URL unchanged, core's
+			// redirect_canonical would 301 to the layout's permalink — drop it for this
+			// request. (The classic and no-chrome paths exit before priority 10 is reached.)
+			remove_action( 'template_redirect', 'redirect_canonical' );
 			return;
 		}
 

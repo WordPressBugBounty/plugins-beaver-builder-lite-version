@@ -48,7 +48,7 @@ if ( ! class_exists( 'FLBuilderLoader' ) ) {
 		 * @return void
 		 */
 		static private function define_constants() {
-			define( 'FL_BUILDER_VERSION', '2.11.2.3' );
+			define( 'FL_BUILDER_VERSION', '2.12.0.2' );
 			define( 'FL_BUILDER_FILE', trailingslashit( dirname( __DIR__, 1 ) ) . 'fl-builder.php' );
 			define( 'FL_BUILDER_DIR', plugin_dir_path( FL_BUILDER_FILE ) );
 			define( 'FL_BUILDER_URL', esc_url( plugins_url( '/', FL_BUILDER_FILE ) ) );
@@ -91,16 +91,21 @@ if ( ! class_exists( 'FLBuilderLoader' ) ) {
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-debug.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-usage.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-icons.php';
+			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-icons-picker.php';
+			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-icons-display-groups.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-iframe-preview.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-import.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-loop.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-loop-term-query.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-model.php';
+			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-global-template-index.php';
+			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-global-template-backfill.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-admin-advanced.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module-type.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module-data-repeater.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module-deprecations.php';
+			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module-usage.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-custom-attributes.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-module-utils.php';
 			require_once FL_BUILDER_DIR . 'classes/class-fl-builder-photo.php';

@@ -389,6 +389,7 @@ body.fl-builder-ui-skin--dark .fl-ui-root .fl-ui-panel {
 /*!*************************************************************************************************************************************************************************************************!*\
   !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[1].use[1]!./node_modules/sass-loader/dist/cjs.js!./src/FL/Builder/system/ui/outline-panel/outline/label-form/style.module.css ***!
   \*************************************************************************************************************************************************************************************************/
+@charset "UTF-8";
 #hpierpwrTFZvbsOnEOU0 {
   .aUC70H5VeqIS5GHfBdUl,
   .jk4bBAyaHA0IsH69wbMd {
@@ -404,7 +405,12 @@ body.fl-builder-ui-skin--dark .fl-ui-root .fl-ui-panel {
     .gYPSavxB0WUYgYd0Fy9b {
       min-height: 0;
       appearance: none;
-      font-style: italic;
+      /* Inputs don't inherit type — without this the label renders in the UA
+         default face and reads heavier than the type name beside it. */
+      font: inherit;
+      /* Flush while read-only so the label lines up with the type name;
+         the horizontal padding comes in with the input box on activate. */
+      padding: 3px 0;
       background: none;
       border: solid var(--fl-builder-divider-width) transparent;
       border-inline-end: none;
@@ -435,14 +441,25 @@ body.fl-builder-ui-skin--dark .fl-ui-root .fl-ui-panel {
     .ub93QbVect8Iddkza68T {
       min-height: 0;
       display: none;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      font: inherit;
+      padding: 0 7px;
+      border: solid var(--fl-builder-divider-width) var(--fl-builder-outline-color);
+      border-inline-start: none;
       border-radius: 0;
+      box-sizing: border-box;
       background: var(--fl-builder-outline-color);
+      cursor: pointer;
       svg {
-        height: 100%;
+        height: 1em;
+        width: 1em;
         fill: var(--fl-builder-dim-color);
       }
       &:hover {
         background: var(--fl-builder-accent-color);
+        border-color: var(--fl-builder-accent-color);
         svg {
           fill: var(--fl-builder-input-bg-color);
         }
@@ -451,6 +468,7 @@ body.fl-builder-ui-skin--dark .fl-ui-root .fl-ui-panel {
   }
   .jk4bBAyaHA0IsH69wbMd {
     .gYPSavxB0WUYgYd0Fy9b {
+      padding-inline: 6px;
       background-color: var(--fl-builder-input-bg-color);
       border-color: var(--fl-builder-outline-color);
     }
@@ -744,10 +762,13 @@ ul.fl-builder-node-outline li .fl-builder-node-outline-item-content .fl-builder-
 }
 ul.fl-builder-node-outline li .fl-builder-node-outline-item-content .fl-builder-outline-item-label-form {
   width: 100%;
-  --text-color: var(--fl-builder-dim-color);
+  --text-color: inherit;
 }
 ul.fl-builder-node-outline li .fl-builder-node-outline-item-content .fl-builder-outline-item-label-form input {
   color: var(--text-color);
+}
+ul.fl-builder-node-outline li .fl-builder-node-outline-item-content .fl-builder-outline-item-label-wrap > span + .fl-builder-outline-item-label-form {
+  margin-inline-start: 5px;
 }
 ul.fl-builder-node-outline li .fl-builder-node-outline-item-content.is-search-disable .fl-builder-outline-item-gutter,
 ul.fl-builder-node-outline li .fl-builder-node-outline-item-content.is-search-disable .fl-builder-outline-item-icon-wrap,

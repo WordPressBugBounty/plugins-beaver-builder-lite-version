@@ -9,6 +9,30 @@
 final class FLBuilderModel {
 
 	/**
+	 * Name of the filter on get_enabled_templates(); defined so a consumer can detect the seam.
+	 *
+	 * @since 2.12
+	 */
+	const ENABLED_TEMPLATES_FILTER = 'fl_builder_enabled_templates';
+
+	/**
+	 * Values small data mode treats as blank and removes from saved settings.
+	 *
+	 * @since 2.12
+	 * @var array
+	 */
+	private const SMALL_DATA_BLANK_VALUES = array( '', null, array() );
+
+	/**
+	 * Setting names small data mode never removes, even when blank. Extend them
+	 * with the fl_builder_small_data_whitelist filter.
+	 *
+	 * @since 2.12
+	 * @var array
+	 */
+	private const SMALL_DATA_WHITELIST = array( 'animation', 'style', 'post_columns', 0, 1, 3, 4, 5 );
+
+	/**
 	 * An array that contains the sizes for columns
 	 * in each row layout.
 	 *
@@ -1278,7 +1302,9 @@ final class FLBuilderModel {
 	}
 
 	/**
-	 * Generates new node ids for an array of nodes.
+	 * Generates new node ids for an array of nodes, re-keying a component
+	 * root's dynamic_node_settings to its new id on a copy of its settings,
+	 * since those are the cached layout-data instances.
 	 *
 	 * @since 1.0
 	 * @param array $data An array of node data.
@@ -1301,6 +1327,11 @@ final class FLBuilderModel {
 
 			if ( ! empty( $node->parent ) && isset( $map[ $node->parent ] ) ) {
 				$nodes[ $map[ $node_id ] ]->parent = $map[ $node->parent ];
+			}
+
+			if ( isset( $node->settings->dynamic_node_settings ) && is_object( $node->settings->dynamic_node_settings ) ) {
+				$nodes[ $map[ $node_id ] ]->settings                        = clone $node->settings;
+				$nodes[ $map[ $node_id ] ]->settings->dynamic_node_settings = FLBuilderDynamicGlobal::remap_root_node_id( $node->settings->dynamic_node_settings, $map );
 			}
 		}
 
@@ -1613,6 +1644,17 @@ final class FLBuilderModel {
 	}
 
 	/**
+	 * Clears the categorized node caches so the next get_categorized_nodes() call rebuilds them.
+	 *
+	 * @since 2.12.0.2
+	 * @return void
+	 */
+	static public function clear_categorized_nodes_cache(): void {
+		self::$categorized_nodes_cache       = array();
+		self::$categorized_child_nodes_cache = array();
+	}
+
+	/**
 	 * Returns an array of all nodes for a parent node, categorized by type.
 	 *
 	 * @param string $parent The parent node.
@@ -1721,13 +1763,15 @@ final class FLBuilderModel {
 		// the fl_builder_node_settings filter (e.g. field connections) resolves
 		// dynamic values against the current post context — loop iterations must
 		// not share a cache entry with each other or with the parent page.
-		// Also include ACF row / BB term context: ACF's the_row() and the BB
-		// term loop don't update the global $post, so get_the_ID() alone would
-		// collide every iteration into the same cache slot.
+		// Also include ACF row (every open loop, so nested repeaters don't share
+		// rows) / BB term context: ACF's the_row() and the BB term loop don't
+		// update the global $post, so get_the_ID() alone would collide every
+		// iteration into the same cache slot.
 		$context_suffix = '';
 		if ( $filter ) {
-			if ( function_exists( 'acf_get_loop' ) && acf_get_loop( 'active' ) ) {
-				$context_suffix = '_acfrow_' . get_row_index();
+			$acf_suffix = self::get_acf_loop_context_suffix();
+			if ( '' !== $acf_suffix ) {
+				$context_suffix = $acf_suffix;
 			} elseif ( ! empty( $GLOBALS['fl_term_query'] ) && ! empty( $GLOBALS['fl_term']->term_id ) ) {
 				$context_suffix = '_term_' . $GLOBALS['fl_term']->term_id;
 			}
@@ -1823,6 +1867,33 @@ final class FLBuilderModel {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Returns a settings cache key suffix for the open ACF loops, so rows of a nested repeater don't share a slot across outer rows.
+	 *
+	 * @since 2.12
+	 * @return string
+	 */
+	static public function get_acf_loop_context_suffix(): string {
+		if ( ! function_exists( 'acf_get_loop' ) || ! acf_get_loop( 'active' ) ) {
+			return '';
+		}
+
+		$loops = array();
+		for ( $i = 0; is_array( acf_get_loop( $i ) ); $i++ ) {
+			$loops[] = acf_get_loop( $i );
+		}
+
+		// The active loop is the last one and is already covered by the row index, which keeps single-loop keys unchanged.
+		$outer_loops = array_slice( $loops, 0, -1 );
+		$suffix      = '_acfrow_' . get_row_index();
+
+		foreach ( $outer_loops as $loop ) {
+			$suffix .= '_acfin_' . $loop['selector'] . ':' . $loop['post_id'] . ':' . $loop['i'];
+		}
+
+		return $suffix;
 	}
 
 	/**
@@ -3358,7 +3429,8 @@ final class FLBuilderModel {
 			if ( 'module' == $node->type ) {
 				$module_copy = self::copy_module( $node, $node->settings, $node->parent, $node->position, $preserve_globals );
 				if ( $module_copy ) {
-					$new_nodes[ $module_copy->node ] = $module_copy;
+					// Store the layout node, not the module instance: clean_layout_data() drops template data from instances.
+					$new_nodes[ $module_copy->node ] = self::get_node( $module_copy->node );
 					if ( ! $preserve_globals || ! self::is_node_global( $module_copy ) ) {
 						$module_copy_children = self::get_nested_nodes( $module_copy->node );
 						$new_nodes            = array_merge( $new_nodes, $module_copy_children );
@@ -3397,20 +3469,24 @@ final class FLBuilderModel {
 		// Generate new child ids.
 		$new_nodes = self::generate_new_node_ids( $new_nodes );
 
-		// Set child parent ids to the new column id and unset template data.
+		// Set child parent ids to the new column id and sync template data.
+		$is_global_col = isset( $layout_data[ $new_col_id ]->template_node_id );
+
 		foreach ( $new_nodes as $child_node_id => $child ) {
 			if ( $child->parent == $col->node || ( isset( $col->template_node_id ) && $child->parent == $col->template_node_id ) ) {
 				$new_nodes[ $child_node_id ]->parent = $new_col_id;
 			}
-			if ( ! $preserve_globals && isset( $new_nodes[ $child_node_id ]->template_id ) ) {
-				// Check if the column is global.
-				if ( isset( $layout_data[ $new_col_id ]->template_node_id ) ) {
-					$new_nodes[ $child_node_id ]->template_id      = $parent->template_id;
-					$new_nodes[ $child_node_id ]->template_node_id = $child_node_id;
-				} else {
-					unset( $new_nodes[ $child_node_id ]->template_id );
-					unset( $new_nodes[ $child_node_id ]->template_node_id );
-				}
+
+			// A preserved nested global keeps its own template references.
+			$is_preserved_global_root = $preserve_globals && isset( $child->template_root_node );
+
+			// Children of a global column belong to its template, keyed by their new ids.
+			if ( $is_global_col && ! $is_preserved_global_root ) {
+				$new_nodes[ $child_node_id ]->template_id      = $layout_data[ $new_col_id ]->template_id;
+				$new_nodes[ $child_node_id ]->template_node_id = $child_node_id;
+			} elseif ( ! $preserve_globals && isset( $child->template_id ) ) {
+				unset( $new_nodes[ $child_node_id ]->template_id );
+				unset( $new_nodes[ $child_node_id ]->template_node_id );
 			}
 		}
 
@@ -3862,6 +3938,11 @@ final class FLBuilderModel {
 	 * Returns an array of categorized modules.
 	 *
 	 * @since 1.0
+	 * @since 2.12 The inner array of each category is keyed by module slug
+	 *  or alias key instead of display name, to avoid entries with the same
+	 *  display name (e.g. a third-party add-on's module) overwriting each
+	 *  other. The `WordPress Widgets` category is unaffected — it's keyed by
+	 *  widget class name, as returned by get_wp_widgets().
 	 * @param bool $show_disabled Whether to include disabled modules in the result.
 	 * @return array
 	 */
@@ -3887,9 +3968,9 @@ final class FLBuilderModel {
 					$categories[ $module->category ] = array();
 				}
 
-				$categories[ $module->category ][ $module->name ] = $module;
+				$categories[ $module->category ][ $module->slug ] = $module;
 			} else {
-				$categories[ $other_key ][ $module->name ] = $module;
+				$categories[ $other_key ][ $module->slug ] = $module;
 			}
 		}
 
@@ -3903,7 +3984,7 @@ final class FLBuilderModel {
 				$categories[ $config->category ] = array();
 			}
 
-			$categories[ $config->category ][ $config->name ] = $config;
+			$categories[ $config->category ][ $alias ] = $config;
 		}
 
 		// Add widgets if we have them.
@@ -3911,12 +3992,18 @@ final class FLBuilderModel {
 			$categories[ $widgets_key ] = $widgets;
 		}
 
-		// Sort the modules.
+		// Sort the modules by display name. Each category's inner array is
+		// keyed by module slug, alias key, or (for WordPress Widgets only)
+		// widget class name — not display name — so two entries sharing a
+		// display name (e.g. a third-party add-on's module) don't overwrite
+		// each other.
 		foreach ( $categories as $title => $modules ) {
 			if ( count( $categories[ $title ] ) == 0 ) {
 				unset( $categories[ $title ] );
 			} else {
-				ksort( $categories[ $title ] );
+				uasort( $categories[ $title ], function ( $a, $b ) {
+					return strcmp( $a->name, $b->name );
+				} );
 			}
 		}
 
@@ -4247,6 +4334,56 @@ final class FLBuilderModel {
 	}
 
 	/**
+	 * Creates the Box used as a module's parent when the "Default
+	 * Top-Level Container" global setting is `box`.
+	 *
+	 * @since 2.12
+	 * @param int|bool $position The position of the new Box.
+	 * @return string|null The new Box's node ID, or null if the setting
+	 *                      isn't `box` or the Box module type isn't
+	 *                      available (e.g. disabled via Module Manager) —
+	 *                      callers should fall back to a row in that case.
+	 */
+	static private function add_default_top_level_box( $position ) {
+		$global_settings = self::get_global_settings();
+		$container       = isset( $global_settings->top_level_container_default ) ? $global_settings->top_level_container_default : 'row';
+
+		if ( 'box' !== $container ) {
+			return null;
+		}
+
+		$box = self::add_module( 'box', self::get_module_defaults( 'box' ), null, $position );
+
+		return is_object( $box ) ? $box->node : null;
+	}
+
+	/**
+	 * Creates the parent used for a module dropped at the layout root,
+	 * per the "Default Top-Level Container" global setting. Falls back
+	 * to a row (the pre-existing behavior) when the setting is `row`,
+	 * or when Box is chosen but unavailable.
+	 *
+	 * @since 2.12
+	 * @param int|bool $position The position of the new parent.
+	 * @return string The new parent node's ID (a Box, or a column inside a new row).
+	 */
+	static private function add_default_top_level_parent( $position ) {
+		$box_id = self::add_default_top_level_box( $position );
+
+		if ( $box_id ) {
+			return $box_id;
+		}
+
+		$row        = self::add_row( '1-col', $position );
+		$col_groups = self::get_nodes( 'column-group', $row->node );
+		$col_group  = array_shift( $col_groups );
+		$cols       = self::get_nodes( 'column', $col_group->node );
+		$col        = array_shift( $cols );
+
+		return $col->node;
+	}
+
+	/**
 	 * Adds a parent node for a module if a parent with the supplied
 	 * parent ID doesn't exist.
 	 *
@@ -4265,16 +4402,12 @@ final class FLBuilderModel {
 		}
 
 		if ( ! $parent ) {
-			// Add a new row if we don't have a parent. Top-level modules
+			// Add a new row (or Box, per the "Default Top-Level Container"
+			// global setting) if we don't have a parent. Top-level modules
 			// (containers and top_level-flagged) don't get a parent as they
 			// can go in the main layout directly.
 			if ( ! $module->can_be_top_level() ) {
-				$row        = self::add_row( '1-col', $position );
-				$col_groups = self::get_nodes( 'column-group', $row->node );
-				$col_group  = array_shift( $col_groups );
-				$cols       = self::get_nodes( 'column', $col_group->node );
-				$parent     = array_shift( $cols );
-				$parent_id  = $parent->node;
+				$parent_id = self::add_default_top_level_parent( $position );
 			}
 		} elseif ( 'row' == $parent->type ) {
 			// Add a new column group if the parent is a row.
@@ -5285,7 +5418,7 @@ final class FLBuilderModel {
 	 * @since 1.0
 	 * @param string $node_id The node ID.
 	 * @param object $settings The settings to save.
-	 * @return void
+	 * @return array|null Null when the node doesn't exist.
 	 */
 	static public function save_settings( $node_id = null, $settings = null ) {
 		$node = self::get_node( $node_id );
@@ -5296,9 +5429,22 @@ final class FLBuilderModel {
 
 		$settings          = (object) $settings;
 		$template_post_id  = self::is_node_global( $node );
-		$is_dynamic_global = isset( $settings->dynamic_node_settings );
 		$is_node_template  = self::is_post_node_template( false, $node->type );
 		$post_id           = self::get_post_id();
+
+		// Route through the dynamic per-field merge whenever the node is a
+		// genuine *instance* of a dynamic-editing (Component) master, not only
+		// when the submitting form happened to include a dynamic_node_settings
+		// blob. This keeps the builder's component settings JS free to fall
+		// back to a plain module form (e.g. when the master template is
+		// trashed) without saves silently bypassing the override slot
+		// merge_settings_with_template() reads. Scoped to
+		// $template_post_id !== $post_id so editing a node *inside* the master
+		// itself (every node written into a template post carries template_id
+		// too) still goes through the else branch below and its
+		// process_node_settings() call, instead of skipping it.
+		$is_dynamic_global = isset( $settings->dynamic_node_settings )
+			|| ( $template_post_id && $template_post_id !== $post_id && self::is_node_dynamic( $node ) );
 
 		// Prevent users without unfiltered_html from introducing raw JS via
 		// code fields (e.g. the Button module's Button Code setting).
@@ -5311,6 +5457,21 @@ final class FLBuilderModel {
 
 		// Verify settings for security before proceeding.
 		if ( ! FLBuilderModel::user_has_unfiltered_html() && true !== self::verify_settings( $settings ) ) {
+			return array(
+				'node_id'  => $node->node,
+				'settings' => $node->settings,
+				'layout'   => FLBuilderAJAXLayout::render(),
+			);
+		}
+
+		// Writing through to a global template changes it sitewide. The builder UI
+		// locks these nodes for users without global_node_editing; enforce the same
+		// rule here so a save that bypasses the UI can't persist it. Rejected before
+		// any write — a local-only save would be replaced by the template's settings
+		// on the next read.
+		$writes_through = $template_post_id && $template_post_id !== $post_id && ! $is_node_template && ! $is_dynamic_global;
+
+		if ( $writes_through && ! FLBuilderUserAccess::current_user_can( 'global_node_editing' ) ) {
 			return array(
 				'node_id'  => $node->node,
 				'settings' => $node->settings,
@@ -5334,9 +5495,13 @@ final class FLBuilderModel {
 			$new_settings = self::process_node_settings( $node, $new_settings );
 		}
 
-		// Ensure dynamic fields is an object.
+		// The form posts "" when no field is marked; casting that would store {"scalar":""}.
 		if ( isset( $new_settings->dynamic_fields ) ) {
-			$new_settings->dynamic_fields = (object) $new_settings->dynamic_fields;
+			if ( is_array( $new_settings->dynamic_fields ) || is_object( $new_settings->dynamic_fields ) ) {
+				$new_settings->dynamic_fields = (object) $new_settings->dynamic_fields;
+			} else {
+				unset( $new_settings->dynamic_fields );
+			}
 		}
 
 		// bb_js_code is gated by strip_client_js_code_overrides() above, which
@@ -5352,7 +5517,7 @@ final class FLBuilderModel {
 		self::update_layout_data( $data );
 
 		// Save settings for a global node template?
-		if ( $template_post_id && $template_post_id !== $post_id && ! $is_node_template && ! $is_dynamic_global ) {
+		if ( $writes_through ) {
 
 			// Get the template data.
 			$template_data = self::get_layout_data( 'published', $template_post_id );
@@ -5579,6 +5744,66 @@ final class FLBuilderModel {
 		}
 
 		return $settings;
+	}
+
+	/**
+	 * Removes the runs of backslashes left in saved text by the stacked-escaping bug.
+	 *
+	 * Each stacked escape turns the backslashes before a quote from n into 2n + 1, so
+	 * damage shows as a run of 2^k - 1 (7, 15, 31...) directly before a quote. Only a
+	 * run of that length, at or above the threshold, is removed.
+	 *
+	 * @since 2.12
+	 * @param mixed $data The layout data, unslashed.
+	 * @return mixed The layout data without runaway backslash runs.
+	 */
+	static public function heal_runaway_slashes( $data ) {
+		/**
+		 * Shortest backslash run, before a quote, that is treated as damage and removed on
+		 * save. Return 0 to turn healing off.
+		 *
+		 * @since 2.12
+		 * @param int $min_run Default 31, five stacked escapes. Legitimate JSON nested four
+		 *                     levels deep still produces runs of 15 before a quote.
+		 */
+		$min_run = (int) apply_filters( 'fl_builder_runaway_slashes_min_run', 31 );
+
+		if ( $min_run < 1 ) {
+			return $data;
+		}
+
+		return self::strip_runaway_slashes( $data, $min_run );
+	}
+
+	/**
+	 * Walks arrays and objects and strips damaged backslash runs from every string.
+	 *
+	 * @since 2.12
+	 * @param mixed $data    The value to walk.
+	 * @param int   $min_run The shortest run to treat as damage.
+	 * @return mixed
+	 */
+	static private function strip_runaway_slashes( $data, int $min_run ) {
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $val ) {
+				$data[ $key ] = self::strip_runaway_slashes( $val, $min_run );
+			}
+		} elseif ( is_object( $data ) ) {
+			foreach ( $data as $key => $val ) {
+				$data->$key = self::strip_runaway_slashes( $val, $min_run );
+			}
+		} elseif ( is_string( $data ) && false !== strpos( $data, '\\' ) ) {
+			// Possessive and anchored at the start of the run so the match stays linear.
+			$healed = preg_replace_callback( '/(?<!\\\\)\\\\{' . $min_run . ',}+(?=["\'])/', function ( $run ) {
+				$length = strlen( $run[0] );
+				return 0 === ( ( $length + 1 ) & $length ) ? '' : $run[0];
+			}, $data );
+
+			// A PCRE failure returns null, which must not overwrite the setting.
+			$data = null === $healed ? $data : $healed;
+		}
+
+		return $data;
 	}
 
 	/**
@@ -6036,7 +6261,27 @@ final class FLBuilderModel {
 		$raw_data = get_metadata( 'post', $post_id, $key );
 
 		// Clean the layout data.
-		$data = self::slash_settings( self::clean_layout_data( $data ) );
+		$data = self::heal_runaway_slashes( self::clean_layout_data( $data ) );
+
+		/**
+		 * @since 2.6
+		 * @see fl_builder_enable_small_data_mode
+		 */
+		if ( apply_filters( 'fl_builder_enable_small_data_mode', false ) ) {
+			if ( 'published' === $status ) {
+				foreach ( $data as $node_id => $node ) {
+					if ( isset( $node->settings ) ) {
+						$data[ $node_id ]->settings = self::remove_blank_settings( $node );
+					}
+				}
+			}
+		}
+
+		// Must stay after the strip above: get_layout_data() clones nodes shallowly, so the
+		// settings objects are shared with the layout cache and slash_settings() slashes
+		// them in place. The strip swaps in new objects, so slashing first would leave the
+		// cached originals slashed after update_metadata() unslashes the copies.
+		$data = self::slash_settings( $data );
 
 		/**
 		 * Whether to remove orphaned nodes (nodes whose parent chain does not connect to a root)
@@ -6050,20 +6295,6 @@ final class FLBuilderModel {
 		 */
 		if ( apply_filters( 'fl_builder_remove_orphaned_nodes', false, $data, $post_id ) ) {
 			$data = self::remove_orphaned_nodes( $data );
-		}
-
-		/**
-		 * @since 2.6
-		 * @see fl_builder_enable_small_data_mode
-		 */
-		if ( apply_filters( 'fl_builder_enable_small_data_mode', false ) ) {
-			if ( 'published' === $status ) {
-				foreach ( $data as $node_id => $node ) {
-					if ( isset( $node->settings ) ) {
-						$data[ $node_id ]->settings = (object) self::array_remove_by_values( (array) $node->settings, array( '', null, array() ) );
-					}
-				}
-			}
 		}
 
 		// Allow data to be filtered before updating.
@@ -6141,6 +6372,7 @@ final class FLBuilderModel {
 
 			// Batch-prime the template post ID cache and WP meta cache before iterating nodes.
 			// This prevents N+1 queries from is_node_global() and is_node_dynamic() below.
+			// The same node walk builds the global template index, see FLBuilderGlobalTemplateIndex.
 			$template_ids_to_fetch = array();
 			foreach ( $data as $node ) {
 				if ( is_object( $node ) && ! empty( $node->template_id )
@@ -6150,63 +6382,7 @@ final class FLBuilderModel {
 			}
 
 			if ( ! empty( $template_ids_to_fetch ) ) {
-				$template_ids_to_fetch = array_keys( $template_ids_to_fetch );
-
-				// A template ID can be held by more than one template post after an
-				// import, migration or staging sync, and this query matches posts
-				// rather than IDs. Capping it at the ID count let duplicates of one
-				// ID consume every slot and starve another ID out of the result set,
-				// which then cached false and made its global nodes read the host
-				// page's layout data instead of the template's.
-				$tpl_posts = get_posts( array(
-					'post_type'      => 'fl-builder-template',
-					'post_status'    => 'any',
-					'posts_per_page' => -1,
-					'orderby'        => array(
-						'date' => 'DESC',
-						'ID'   => 'DESC',
-					),
-					'meta_query'     => array(
-						array(
-							'key'     => '_fl_builder_template_id',
-							'value'   => $template_ids_to_fetch,
-							'compare' => 'IN',
-						),
-					),
-				) );
-
-				$resolved_post_ids = array();
-				foreach ( $tpl_posts as $tpl_post ) {
-					$tid = get_post_meta( $tpl_post->ID, '_fl_builder_template_id', true );
-
-					// First write wins so a duplicated template ID resolves to the same
-					// post get_node_template_post_id() would pick. Both queries order by
-					// date then ID descending, so the first row here is that method's
-					// $posts[0]; assigning on every iteration kept the last row instead,
-					// leaving the two paths disagreeing about the winner. The ID
-					// tiebreak is load-bearing: post_date is second-granularity, and an
-					// import loop creating duplicates within one second would otherwise
-					// leave the winner to MySQL, which can differ between the two
-					// queries and between requests.
-					if ( $tid && ! isset( self::$node_template_post_ids[ $tid ] ) ) {
-						$resolved                             = apply_filters( 'fl_builder_node_template_post_id', $tpl_post->ID );
-						self::$node_template_post_ids[ $tid ] = $resolved;
-						$resolved_post_ids[]                  = $resolved;
-					}
-				}
-
-				// Cache false for any template IDs not found, to prevent per-node query misses.
-				foreach ( $template_ids_to_fetch as $tid ) {
-					if ( ! isset( self::$node_template_post_ids[ $tid ] ) ) {
-						self::$node_template_post_ids[ $tid ] = false;
-					}
-				}
-
-				// Prime WP's meta cache for all template posts in one query so that
-				// get_post_meta() calls in is_post_global_node_template() hit the cache.
-				if ( ! empty( $resolved_post_ids ) ) {
-					update_meta_cache( 'post', $resolved_post_ids );
-				}
+				self::prime_node_template_post_ids( array_keys( $template_ids_to_fetch ) );
 			}
 
 			foreach ( $data as $node ) {
@@ -6244,6 +6420,151 @@ final class FLBuilderModel {
 			}
 		}
 		return $cleaned;
+	}
+
+	/**
+	 * Batch-resolves a set of node template IDs to their template post IDs,
+	 * live first and trash as a fallback, caching every result (including
+	 * unresolved IDs as false) in self::$node_template_post_ids.
+	 *
+	 * Extracted from clean_layout_data(), whose own job is cleaning node
+	 * key/value pairs, not template resolution. Split into a live and a
+	 * trashed resolver below since each query + resolve-loop pair is its own
+	 * self-contained step.
+	 *
+	 * @since 2.11
+	 * @param array $template_ids Template IDs to resolve.
+	 * @return void
+	 */
+	static private function prime_node_template_post_ids( array $template_ids ) {
+		$resolved_post_ids = self::resolve_live_node_template_posts( $template_ids );
+
+		// 'any' excludes trash, so fall back to an explicit trash lookup for
+		// whatever's left, same as get_node_template_post_id(), before giving
+		// up on it. Otherwise a trashed master's instances would render fine
+		// on their own but break the moment they share a request with any
+		// other node, since this batch pass would cache false first.
+		$still_unresolved = array_diff( $template_ids, array_keys( self::$node_template_post_ids ) );
+
+		if ( ! empty( $still_unresolved ) ) {
+			$resolved_post_ids = array_merge(
+				$resolved_post_ids,
+				self::resolve_trashed_node_template_posts( $still_unresolved )
+			);
+		}
+
+		// Cache false for any template IDs not found, to prevent per-node query misses.
+		foreach ( $template_ids as $tid ) {
+			if ( ! isset( self::$node_template_post_ids[ $tid ] ) ) {
+				self::$node_template_post_ids[ $tid ] = false;
+			}
+		}
+
+		// Prime WP's meta cache for all template posts in one query so that
+		// get_post_meta() calls in is_post_global_node_template() hit the cache.
+		if ( ! empty( $resolved_post_ids ) ) {
+			update_meta_cache( 'post', $resolved_post_ids );
+		}
+	}
+
+	/**
+	 * Resolves as many of the given template IDs as possible to a live
+	 * (non-trashed) template post, caching each result. Shared first-write-wins
+	 * / ordering shape with resolve_trashed_node_template_posts() below.
+	 *
+	 * @since 2.11
+	 * @param array $template_ids Template IDs to resolve.
+	 * @return array Post IDs resolved by this call.
+	 */
+	static private function resolve_live_node_template_posts( array $template_ids ) {
+		// A template ID can be held by more than one template post after an
+		// import, migration or staging sync, and this query matches posts
+		// rather than IDs. Capping it at the ID count let duplicates of one
+		// ID consume every slot and starve another ID out of the result set,
+		// which then cached false and made its global nodes read the host
+		// page's layout data instead of the template's.
+		$tpl_posts = get_posts( array(
+			'post_type'      => 'fl-builder-template',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'orderby'        => array(
+				'date' => 'DESC',
+				'ID'   => 'DESC',
+			),
+			'meta_query'     => array(
+				array(
+					'key'     => '_fl_builder_template_id',
+					'value'   => $template_ids,
+					'compare' => 'IN',
+				),
+			),
+		) );
+
+		$resolved_post_ids = array();
+
+		foreach ( $tpl_posts as $tpl_post ) {
+			$tid = get_post_meta( $tpl_post->ID, '_fl_builder_template_id', true );
+
+			// First write wins so a duplicated template ID resolves to the same
+			// post get_node_template_post_id() would pick. Both queries order by
+			// date then ID descending, so the first row here is that method's
+			// $posts[0]; assigning on every iteration kept the last row instead,
+			// leaving the two paths disagreeing about the winner. The ID
+			// tiebreak is load-bearing: post_date is second-granularity, and an
+			// import loop creating duplicates within one second would otherwise
+			// leave the winner to MySQL, which can differ between the two
+			// queries and between requests.
+			if ( $tid && ! isset( self::$node_template_post_ids[ $tid ] ) ) {
+				$resolved                             = apply_filters( 'fl_builder_node_template_post_id', $tpl_post->ID );
+				self::$node_template_post_ids[ $tid ] = $resolved;
+				$resolved_post_ids[]                  = $resolved;
+			}
+		}
+
+		return $resolved_post_ids;
+	}
+
+	/**
+	 * Resolves the given template IDs to a trashed template post, caching each
+	 * result. Only called for IDs resolve_live_node_template_posts() left
+	 * unresolved. Mirrors that method's query shape and first-write-wins guard
+	 * so the two paths can't disagree about which duplicate wins.
+	 *
+	 * @since 2.11
+	 * @param array $template_ids Template IDs to resolve.
+	 * @return array Post IDs resolved by this call.
+	 */
+	static private function resolve_trashed_node_template_posts( array $template_ids ) {
+		$tpl_posts = get_posts( array(
+			'post_type'      => 'fl-builder-template',
+			'post_status'    => 'trash',
+			'posts_per_page' => -1,
+			'orderby'        => array(
+				'date' => 'DESC',
+				'ID'   => 'DESC',
+			),
+			'meta_query'     => array(
+				array(
+					'key'     => '_fl_builder_template_id',
+					'value'   => $template_ids,
+					'compare' => 'IN',
+				),
+			),
+		) );
+
+		$resolved_post_ids = array();
+
+		foreach ( $tpl_posts as $tpl_post ) {
+			$tid = get_post_meta( $tpl_post->ID, '_fl_builder_template_id', true );
+
+			if ( $tid && ! isset( self::$node_template_post_ids[ $tid ] ) ) {
+				$resolved                             = apply_filters( 'fl_builder_node_template_post_id', $tpl_post->ID );
+				self::$node_template_post_ids[ $tid ] = $resolved;
+				$resolved_post_ids[]                  = $resolved;
+			}
+		}
+
+		return $resolved_post_ids;
 	}
 
 	/**
@@ -6316,6 +6637,56 @@ final class FLBuilderModel {
 	}
 
 	/**
+	 * Removes blank settings from a node for small data mode, except those whose
+	 * default is not blank: a missing key loads as the default, so a cleared one
+	 * would come back.
+	 *
+	 * @since 2.12
+	 * @param object $node A node object.
+	 * @return object The node settings without blank values.
+	 */
+	static private function remove_blank_settings( $node ) {
+		$whitelist = self::SMALL_DATA_WHITELIST;
+
+		foreach ( self::get_small_data_defaults( $node ) as $name => $default ) {
+			if ( ! in_array( $default, self::SMALL_DATA_BLANK_VALUES, true ) ) {
+				$whitelist[] = $name;
+			}
+		}
+
+		/**
+		 * Setting names small data mode keeps even when blank. Starts with the core
+		 * list plus every setting whose default is not blank.
+		 *
+		 * @since 2.12
+		 * @param array  $whitelist Setting names to keep.
+		 * @param object $node      The node being saved.
+		 */
+		$whitelist = apply_filters( 'fl_builder_small_data_whitelist', $whitelist, $node );
+
+		return (object) self::array_remove_by_values( (array) $node->settings, self::SMALL_DATA_BLANK_VALUES, $whitelist );
+	}
+
+	/**
+	 * Returns the defaults small data mode compares a node's settings against. A
+	 * module is passed as a node so version-aware defaults apply, as on load, and
+	 * a module with no type has none because it cannot be looked up.
+	 *
+	 * @since 2.12
+	 * @param object $node A node object.
+	 * @return array The defaults, keyed by setting name.
+	 */
+	static private function get_small_data_defaults( $node ) {
+		$type = $node->type ?? '';
+
+		if ( 'module' === $type ) {
+			return isset( $node->settings->type ) ? (array) self::get_module_defaults( $node ) : array();
+		}
+
+		return (array) self::get_node_defaults( $node );
+	}
+
+	/**
 	* Remove all empty values from the settings object recursively to save ~60% db size
 	* @since 2.3
 	* @param array $haystack
@@ -6324,13 +6695,14 @@ final class FLBuilderModel {
 	*
 	* @return array
 	*/
-	static public function array_remove_by_values( $haystack, $values, $whitelist = array( 'animation', 'style', 'post_columns', 0, 1, 3, 4, 5 ) ) {
+	static public function array_remove_by_values( $haystack, $values, $whitelist = self::SMALL_DATA_WHITELIST ) {
 		foreach ( $haystack as $key => $value ) {
 			if ( is_array( $value ) ) {
 				$haystack[ $key ] = self::array_remove_by_values( $haystack[ $key ], $values );
 			}
 
-			if ( in_array( $haystack[ $key ], $values, true ) && ! in_array( $key, $whitelist ) ) {
+			// Strict: before PHP 8 a loose compare matched every string key to the int 0 in the whitelist.
+			if ( in_array( $haystack[ $key ], $values, true ) && ! in_array( $key, $whitelist, true ) ) {
 				unset( $haystack[ $key ] );
 			}
 		}
@@ -6688,7 +7060,13 @@ final class FLBuilderModel {
 	static public function get_enabled_templates() {
 		$value = self::get_admin_settings_option( '_fl_builder_enabled_templates', true );
 
-		return ! $value ? 'enabled' : $value;
+		/**
+		 * Filters which templates are enabled for the current request.
+		 *
+		 * @since 2.12
+		 * @param string $value The stored setting, `enabled` when none is saved.
+		 */
+		return apply_filters( self::ENABLED_TEMPLATES_FILTER, ! $value ? 'enabled' : $value );
 	}
 
 	/**
@@ -7003,12 +7381,38 @@ final class FLBuilderModel {
 	 *
 	 * @since 1.1.3
 	 * @param int $template_id The post ID of the template to delete.
-	 * @return void
+	 * @return array|null An error response when the current user may not delete it.
 	 */
 	static public function delete_user_template( $template_id = null ) {
-		if ( isset( $template_id ) ) {
-			wp_trash_post( $template_id, true );
+		$template_id = absint( $template_id );
+
+		// A zero id would make get_post() fall back to the global $post, the page open in the builder.
+		if ( ! $template_id ) {
+			return self::template_delete_error_response();
 		}
+
+		// Node templates are refused here because delete_node_template() must unlink a global first.
+		$is_layout_template = 'layout' === self::get_user_template_type( $template_id );
+
+		if ( ! $is_layout_template || ! current_user_can( 'delete_post', $template_id ) ) {
+			return self::template_delete_error_response();
+		}
+
+		wp_trash_post( $template_id, true );
+
+		return null;
+	}
+
+	/**
+	 * Builds the AJAX response for a template delete the current user isn't allowed to make.
+	 *
+	 * @since 2.12.0.2
+	 * @return array
+	 */
+	static private function template_delete_error_response(): array {
+		return array(
+			'error' => __( 'You do not have permission to delete this template. It has not been deleted.', 'fl-builder' ),
+		);
 	}
 
 	/**
@@ -7442,6 +7846,24 @@ final class FLBuilderModel {
 			) );
 
 			if ( 0 === count( $posts ) ) {
+				// 'any' excludes trash, so a trashed master would otherwise stop
+				// resolving until it's restored or permanently deleted. Fall back
+				// to an explicit trash lookup to keep instances rendering while
+				// the master sits in the trash.
+				$posts = get_posts( array(
+					'post_type'      => 'fl-builder-template',
+					'post_status'    => 'trash',
+					'posts_per_page' => 1,
+					'orderby'        => array(
+						'date' => 'DESC',
+						'ID'   => 'DESC',
+					),
+					'meta_key'       => '_fl_builder_template_id',
+					'meta_value'     => $template_id,
+				) );
+			}
+
+			if ( 0 === count( $posts ) ) {
 				return false;
 			}
 
@@ -7474,37 +7896,13 @@ final class FLBuilderModel {
 	 * @return array
 	 */
 	static public function get_posts_with_global_node_template( $post_id = false ) {
-		$posts = array();
+		$post_id = $post_id ? $post_id : self::get_post_id();
 
-		if ( self::is_post_global_node_template( $post_id ) ) {
-
-			$post_types  = array_keys( get_post_types( [], 'names' ) );
-			$template_id = get_post_meta( $post_id, '_fl_builder_template_id', true );
-
-			$query = new WP_Query( array(
-				'meta_query'     => array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_fl_builder_data',
-						'value'   => $template_id,
-						'compare' => 'LIKE',
-					),
-					array(
-						'key'     => '_fl_builder_draft',
-						'value'   => $template_id,
-						'compare' => 'LIKE',
-					),
-				),
-				'posts_per_page' => -1,
-				'post_status'    => 'any',
-				'post_type'      => $post_types,
-				'post__not_in'   => array( $post_id ),
-			) );
-
-			$posts = $query->posts;
+		if ( ! self::is_post_global_node_template( $post_id ) ) {
+			return array();
 		}
 
-		return $posts;
+		return FLBuilderGlobalTemplateIndex::get_posts( (int) $post_id );
 	}
 
 	/**
@@ -7718,12 +8116,12 @@ final class FLBuilderModel {
 	 *
 	 * @since 1.6.3
 	 * @param string $template_id The ID of node template to delete.
-	 * @return void
+	 * @return array|null An error response when the current user may not delete it.
 	 */
 	static public function delete_node_template( $template_id ) {
 		// Make sure we have a template ID.
 		if ( ! isset( $template_id ) ) {
-			return;
+			return null;
 		}
 
 		// Get the post ID for the template.
@@ -7731,7 +8129,15 @@ final class FLBuilderModel {
 
 		// Bail if we don't have a post ID.
 		if ( ! $template_post_id ) {
-			return;
+			return null;
+		}
+
+		// Checked before the unlink, which rewrites every page using a global.
+		$is_global  = self::is_post_global_node_template( $template_post_id );
+		$can_delete = current_user_can( 'delete_post', $template_post_id );
+
+		if ( ! $can_delete || ( $is_global && ! FLBuilderUserAccess::current_user_can( 'global_node_editing' ) ) ) {
+			return self::template_delete_error_response();
 		}
 
 		// Unlink if this is a global template.
@@ -7739,6 +8145,8 @@ final class FLBuilderModel {
 
 		// Delete the template post.
 		wp_trash_post( $template_post_id, true );
+
+		return null;
 	}
 
 	/**
@@ -7760,6 +8168,11 @@ final class FLBuilderModel {
 
 		$data[ $new_node_id ]       = unserialize( serialize( $data[ $node_id ] ) ); // Deep clone
 		$data[ $new_node_id ]->node = $new_node_id;
+
+		// Keep a component root's overrides keyed to the copy, as generate_new_node_ids() does.
+		if ( isset( $data[ $new_node_id ]->settings->dynamic_node_settings ) && is_object( $data[ $new_node_id ]->settings->dynamic_node_settings ) ) {
+			$data[ $new_node_id ]->settings->dynamic_node_settings = FLBuilderDynamicGlobal::remap_root_node_id( $data[ $new_node_id ]->settings->dynamic_node_settings, array( $node_id => $new_node_id ) );
+		}
 
 		if ( null !== $parent_id ) {
 			$data[ $new_node_id ]->parent = $parent_id;
@@ -7854,8 +8267,14 @@ final class FLBuilderModel {
 					unset( $new_data[ $root_node->node ] );
 				}
 
-				// Merge children with dynamic settings if necessary.
-				if ( $node->dynamic ) {
+				// Merge children with dynamic settings if necessary. Resolved fresh
+				// here rather than trusting the cleaned $node->dynamic property, so
+				// this bake keeps working correctly regardless of how that property
+				// is derived elsewhere — it must treat the node as dynamic while its
+				// template is only trashed, not yet deleted.
+				$node_is_dynamic = self::is_node_dynamic( $node );
+
+				if ( $node_is_dynamic ) {
 					foreach ( $new_data as $i => $n ) {
 						$new_data[ $i ] = FLBuilderDynamicGlobal::merge_child_settings(
 							$layout_data[ $node_id ],
@@ -7869,7 +8288,7 @@ final class FLBuilderModel {
 				$new_data = self::generate_new_node_ids( $new_data );
 
 				// Update the settings for the root node in this layout.
-				if ( $node->dynamic ) {
+				if ( $node_is_dynamic ) {
 					$layout_data[ $node_id ]->settings = FLBuilderDynamicGlobal::merge_settings_with_template(
 						$layout_data[ $node_id ],
 						$layout_data[ $node_id ]->settings
@@ -8122,6 +8541,13 @@ final class FLBuilderModel {
 		// Reorder the main template node.
 		if ( null !== $position ) {
 			self::reorder_node( $root_node->node, $position );
+
+			// get_layout_data() clones its nodes, so reorder_node()'s position
+			// update landed on a different object than the one this function
+			// has been holding since before the reorder. Re-fetch so the
+			// node returned below (and passed to the action below) reflects
+			// its actual final position instead of the one it had coming in.
+			$root_node = self::get_node( $root_node->node );
 		}
 
 		// Re-size column widths
@@ -9065,6 +9491,7 @@ final class FLBuilderModel {
 			delete_option( '_fl_builder_user_access' );
 			delete_option( '_fl_builder_help_button' );
 			delete_option( '_fl_builder_color_presets' );
+			FLBuilderGlobalTemplateBackfill::reset();
 
 			// Delete builder user meta.
 			delete_metadata( 'user', 0, '_fl_builder_launched', 1, true );

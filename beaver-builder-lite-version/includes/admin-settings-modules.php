@@ -1,46 +1,10 @@
 <?php
+$used_modules = array();
+
 if ( FLBuilder::is_module_disable_enabled() ) {
-	$used_modules = array();
-
-	$args = array(
-		'post_type'      => FLBuilderModel::get_post_types(),
-		'post_status'    => 'publish',
-		'meta_key'       => '_fl_builder_enabled',
-		'meta_value'     => '1',
-		'posts_per_page' => -1,
-	);
-
-	$query           = new WP_Query( $args );
-	$data['enabled'] = count( $query->posts );
-
-	/**
-	* Using the array of pages/posts using builder get a list of all used modules
-	*/
-	if ( is_array( $query->posts ) && ! empty( $query->posts ) ) {
-		foreach ( $query->posts as $post ) {
-			$meta = get_post_meta( $post->ID, '_fl_builder_data', true );
-			foreach ( (array) $meta as $node_id => $node ) {
-				if ( @isset( $node->type ) && 'module' === $node->type ) { // @codingStandardsIgnoreLine
-					if ( ! isset( $used_modules[ $node->settings->type ][ $post->post_type ] ) ) {
-						$used_modules[ $node->settings->type ][ $post->post_type ] = array();
-					}
-
-					if ( ! isset( $used_modules[ $node->settings->type ][ $post->post_type ][ $post->ID ] ) ) {
-						$used_modules[ $node->settings->type ][ $post->post_type ][ $post->ID ] = 1;
-					} else {
-						$used_modules[ $node->settings->type ][ $post->post_type ][ $post->ID ]++;
-					}
-
-
-					if ( ! isset( $used_modules[ $node->settings->type ][ $post->post_type ]['total'] ) ) {
-						$used_modules[ $node->settings->type ][ $post->post_type ]['total'] = 1;
-					} else {
-						$used_modules[ $node->settings->type ][ $post->post_type ]['total']++;
-					}
-				}
-			}
-		}
-	}
+	$usage           = FLBuilderModuleUsage::get();
+	$data['enabled'] = $usage['enabled'];
+	$used_modules    = $usage['modules'];
 }
 
 ?>
@@ -104,7 +68,7 @@ if ( FLBuilder::is_module_disable_enabled() ) {
 							foreach ( $used_modules['widget'] as $type => $used ) {
 								$type  = str_replace( 'fl-theme-layout', 'Themer Layout', $type );
 								$type  = str_replace( 'fl-builder-template', 'Builder Template', $type );
-								$txt[] = sprintf( '%s times on %s %ss', $used['total'], count( $used ) - 1, ucfirst( $type ) );
+								$txt[] = sprintf( '%s times on %s %ss', $used['total'], $used['posts'], ucfirst( $type ) );
 							}
 							$text = implode( ', ', $txt );
 						}
@@ -167,7 +131,7 @@ if ( FLBuilder::is_module_disable_enabled() ) {
 								foreach ( $used_modules[ $module->slug ] as $type => $used ) {
 									$type  = str_replace( 'fl-theme-layout', 'Themer Layout', $type );
 									$type  = str_replace( 'fl-builder-template', 'Builder Template', $type );
-									$txt[] = sprintf( '%s times on %s %ss', $used['total'], count( $used ) - 1, ucfirst( $type ) );
+									$txt[] = sprintf( '%s times on %s %ss', $used['total'], $used['posts'], ucfirst( $type ) );
 								}
 								$text = implode( ', ', $txt );
 							}
@@ -209,7 +173,7 @@ if ( FLBuilder::is_module_disable_enabled() ) {
 						foreach ( $used_modules[ $module->slug ] as $type => $used ) {
 							$type  = str_replace( 'fl-theme-layout', 'Themer Layout', $type );
 							$type  = str_replace( 'fl-builder-template', 'Builder Template', $type );
-							$txt[] = sprintf( '%s times on %s %ss', $used['total'], count( $used ) - 1, ucfirst( $type ) );
+							$txt[] = sprintf( '%s times on %s %ss', $used['total'], $used['posts'], ucfirst( $type ) );
 						}
 						$text = implode( ', ', $txt );
 					}

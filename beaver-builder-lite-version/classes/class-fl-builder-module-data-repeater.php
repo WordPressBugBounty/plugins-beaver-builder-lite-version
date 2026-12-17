@@ -45,6 +45,14 @@ final class FLBuilderModuleDataRepeater {
 	private $initial_post;
 
 	/**
+	 * Whether before_posts has fired without a matching cleanup yet.
+	 *
+	 * @since 2.12
+	 * @var bool
+	 */
+	private $posts_open = false;
+
+	/**
 	 * Repeater constructor for initializing the class instance with settings.
 	 *
 	 * @since 2.9
@@ -99,6 +107,7 @@ final class FLBuilderModuleDataRepeater {
 				 * Fires before the data repeater iterates over a post query result.
 				 */
 				do_action( 'fl_builder_module_data_repeater_before_posts', $this );
+				$this->posts_open = true;
 				break;
 			case 'taxonomy_query':
 				$this->query = FLBuilderLoop::query( $this->settings );
@@ -236,6 +245,8 @@ final class FLBuilderModuleDataRepeater {
 	 * @return void
 	 */
 	public function cleanup() {
+		global $post;
+
 		/**
 		 * @see fl_builder_module_data_repeater_before_cleanup
 		 */
@@ -245,11 +256,16 @@ final class FLBuilderModuleDataRepeater {
 			case 'custom_query':
 			case 'main_query':
 				wp_reset_postdata();
-				setup_postdata( $this->initial_post );
+				// setup_postdata() doesn't assign $post, and wp_reset_postdata() points it at the main query, which is wrong inside a nested loop.
+				if ( $this->initial_post ) {
+					$post = $this->initial_post;
+					setup_postdata( $this->initial_post );
+				}
 				/**
 				 * Fires after the data repeater has finished iterating over a post query result.
 				 */
 				do_action( 'fl_builder_module_data_repeater_after_posts', $this );
+				$this->posts_open = false;
 				break;
 			case 'taxonomy_query':
 				$this->query->reset_term_data();
@@ -259,6 +275,23 @@ final class FLBuilderModuleDataRepeater {
 		 * @see fl_builder_module_data_repeater_after_cleanup
 		 */
 		do_action( 'fl_builder_module_data_repeater_after_cleanup', $this );
+	}
+
+	/**
+	 * Fires after_posts for a repeater discarded without cleanup(), so listeners don't treat its loop as still running.
+	 *
+	 * @since 2.12
+	 * @return void
+	 */
+	public function __destruct() {
+		if ( ! $this->posts_open ) {
+			return;
+		}
+
+		$this->posts_open = false;
+
+		/** This action is documented in cleanup(). */
+		do_action( 'fl_builder_module_data_repeater_after_posts', $this );
 	}
 
 	/**

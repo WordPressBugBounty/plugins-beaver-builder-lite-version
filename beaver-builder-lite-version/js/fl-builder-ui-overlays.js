@@ -90,6 +90,8 @@
 			body.on( 'click touchend', '.fl-block-overlay .fl-block-unlink-global', FLBuilder._nodeUnlinkGlobalClicked);
 			body.on( 'click touchend', '.fl-block-overlay .fl-block-edit-template', FLBuilder._nodeEditTemplateClicked);
 			body.on( 'click touchend', '.fl-block-overlay .fl-block-save-as', FLBuilder._nodeOverlaySaveAsClicked);
+			body.on( 'click touchend', '.fl-row-quick-copy-component, .fl-col-quick-copy-component, .fl-module-quick-copy-component', FLBuilder._componentCopySettingsClicked);
+			body.on( 'click touchend', '.fl-row-quick-paste-component, .fl-col-quick-paste-component, .fl-module-quick-paste-component', FLBuilder._componentPasteSettingsClicked);
 
 			/* Rows */
 			body.on( 'mousedown', '.fl-row-overlay .fl-block-move, .fl-row-move', FLBuilder._rowDragInit);
@@ -550,13 +552,17 @@
 			const isChildLoading = col.find( '.fl-builder-node-loading-placeholder' ).length > 0;
 			const isInlineEditor = $( '.fl-inline-editor:visible' ).length;
 
+			// A saved Layout template treats global nodes like a regular page does.
+			const templateType = FLBuilderConfig.userTemplateType;
+			const isLayout = ! templateType || 'layout' === templateType;
+
 			// A global root (global, with no global ancestor) must always be able to
 			// show its own overlay, even when a module fills its hoverable area.
-			const isGlobalRoot = global && ! parentGlobal && ! FLBuilderConfig.userTemplateType;
+			const isGlobalRoot = global && ! parentGlobal && isLayout;
 
 			if ( isMove || isParentSelected || isLoading || isChildLoading || isInlineEditor ) {
 				return;
-			} else if ( global && parentGlobal && ! FLBuilderConfig.userTemplateType ) {
+			} else if ( global && parentGlobal && isLayout ) {
 				return;
 			} else if ( FLBuilder._isHoveringUnrelatedRootOverlay( e, col ) ) {
 				return;
@@ -1264,59 +1270,11 @@
 		},
 
 		/**
-		 * Returns the id of an active overlay whose rect contains the
-		 * event's coordinates, or null if none does. Skips nodeId itself
-		 * and any descendants of that node.
-		 *
-		 * Overlays are pointer-events: none over their empty areas, so
-		 * clicks on the strip an overlay extends above its node fall
-		 * through to whatever sits underneath in the layout DOM (often
-		 * an unrelated row). Click handlers use this to route the click
-		 * to the visually-correct node.
-		 *
-		 * @since 2.11
-		 * @param {Object} e The event object.
-		 * @param {String} nodeId The node id of the handler that received the click.
-		 * @return {String|null}
-		 */
-		_findOverlayClaimingClick: function( e, nodeId ) {
-			for ( const otherId in FLBuilder._activeOverlays ) {
-				if ( otherId === nodeId ) {
-					continue;
-				}
-
-				const { rect, node } = FLBuilder._activeOverlays[ otherId ];
-
-				// Skip descendants — their overhang inside this node's space
-				// shouldn't redirect a row click to a child.
-				if ( node.closest( `[data-node="${ nodeId }"]` ).length ) {
-					continue;
-				}
-
-				// Skip when the click is inside the other node's own bounding
-				// rect. That's natural territory (e.g. a column click inside
-				// the row that owns the surrounding overlay), not an overhang.
-				const nodeRect = node[0].getBoundingClientRect();
-				if ( e.clientX >= nodeRect.left && e.clientX <= nodeRect.right &&
-					 e.clientY >= nodeRect.top  && e.clientY <= nodeRect.bottom ) {
-					continue;
-				}
-
-				if ( e.clientX >= rect.left && e.clientX <= rect.right &&
-					 e.clientY >= rect.top  && e.clientY <= rect.bottom ) {
-					return otherId;
-				}
-			}
-
-			return null;
-		},
-
-		/**
 		 * Checks if the mouse is hovering over a root node overlay that
-		 * is not a parent of the passed node. This ensures overlays stay
+		 * is not a parent of the passed node. This ensures overlays stay 
 		 * active even if you mouse out of the node, but are still on the
 		 * overlay, since root node overlays extend beyond the top of the node.
-		 *
+		 * 
 		 * @since 2.11
 		 * @param {Object} e The event object.
 		 * @param {String} type The type of overlay.

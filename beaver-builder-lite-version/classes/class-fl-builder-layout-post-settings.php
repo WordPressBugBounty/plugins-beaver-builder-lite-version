@@ -77,7 +77,7 @@ final class FLBuilderLayoutPostSettings {
 		$post_type_obj                 = get_post_type_object( $post_type );
 		$label                         = $post_type_obj ? $post_type_obj->labels->singular_name : __( 'Post', 'fl-builder' );
 		$form['tabs']['post']['title'] = sprintf(
-			/* translators: %s: post type singular name, e.g. "Page" or "Product" */
+			/* translators: %s: label of the item whose settings are being shown */
 			__( '%s Settings', 'fl-builder' ),
 			$label
 		);

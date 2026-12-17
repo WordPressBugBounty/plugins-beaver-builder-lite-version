@@ -100,6 +100,9 @@ class FLPhotoModule extends FLBuilderModule {
 	public function delete() {
 		$cropped_path = $this->_get_cropped_path();
 
+		// Let the next render retry a crop that previously failed.
+		$this->_forget_crop_failure();
+
 		if ( fl_builder_filesystem()->file_exists( $cropped_path['path'] ) ) {
 			fl_builder_filesystem()->unlink( $cropped_path['path'] );
 			/**
@@ -122,6 +125,20 @@ class FLPhotoModule extends FLBuilderModule {
 			$editor = $this->_get_editor();
 
 			if ( ! $editor || is_wp_error( $editor ) ) {
+				// Remember the failure briefly so the attempt isn't repeated on every
+				// single render. Both outcomes are remembered: a WP_Error means an
+				// editor was asked and refused the image, and a null editor means
+				// _get_editor() never asked for one, because the remote HEAD request
+				// failed -- the costlier case of the two, since it burns the full 5
+				// second timeout.
+				//
+				// The TTL is short on purpose. Neither outcome is reliably permanent:
+				// the image bytes are fetched by file_get_contents() inside
+				// wp_get_image_editor(), so a rate-limited or briefly failing host
+				// produces the same WP_Error as a genuinely undecodable image. A long
+				// TTL would leave those photos rendering at their native aspect ratio
+				// long after the host recovered.
+				$this->_remember_crop_failure( $editor );
 				return false;
 			}
 
@@ -163,11 +180,14 @@ class FLPhotoModule extends FLBuilderModule {
 
 			// Save the photo. FLBuilderPhotoCrop writes to a temp file then moves it into
 			// place so a concurrent reader of the cache directory never sees a partially
-			// written file. Returning false on failure makes get_src() fall back to the
+			// written file. A failed save is the same forever-refetch defect as a failed
+			// decode: nothing lands in the cache dir, so the next render refetches and
+			// re-resizes. Returning false here also means get_src() falls back to the
 			// uncropped URL rather than handing out a URL to a file that was never written.
 			$saved = FLBuilderPhotoCrop::save( $editor, $cropped_path['path'] );
 
 			if ( is_wp_error( $saved ) ) {
+				$this->_remember_crop_failure( $saved );
 				return false;
 			}
 
@@ -302,7 +322,10 @@ class FLPhotoModule extends FLBuilderModule {
 				} elseif ( stristr( $src, FL_BUILDER_OLD_DEMO_URL ) ) {
 					$src = $this->_get_cropped_demo_url();
 				} else {
-					$url = $this->crop();
+					// Skip a crop already known to fail for this node and source URL.
+					// $src stays the uncropped URL, which is what a failed crop() falls
+					// back to anyway, so what renders is unchanged either way.
+					$url = $this->_crop_failed_recently() ? false : $this->crop();
 					$src = $url ? $url : $src;
 					/**
 					 * @see fl_builder_photo_module_cropped_url
@@ -540,6 +563,100 @@ class FLPhotoModule extends FLBuilderModule {
 			'path'     => $cache_dir['path'] . $filename,
 			'url'      => $cache_dir['url'] . $filename,
 		);
+	}
+
+	/**
+	 * Transient key used to remember a failed crop.
+	 *
+	 * Keyed on the node and the uncropped source URL, so pointing the module at a
+	 * different image produces a different key and retries rather than inheriting
+	 * the previous image's marker. The crop value is deliberately not part of the
+	 * key -- whether the server can decode the image at all doesn't depend on the
+	 * ratio asked for -- and any settings save clears the marker regardless, since
+	 * crop() calls delete() before re-cropping.
+	 *
+	 * @since 2.11
+	 * @return string
+	 */
+	protected function _get_crop_failure_key() {
+		return 'fl_builder_photo_crop_failed_' . md5( $this->_get_uncropped_url() . '|' . $this->node );
+	}
+
+	/**
+	 * Whether a crop for this node and source URL failed recently.
+	 *
+	 * @since 2.11
+	 * @return bool
+	 */
+	protected function _crop_failed_recently() {
+		return (bool) get_transient( $this->_get_crop_failure_key() );
+	}
+
+	/**
+	 * Remember that a crop attempt failed, so it isn't repeated on every render.
+	 *
+	 * Cleared by delete(), which crop() calls before re-cropping -- so any
+	 * settings save that changes the photo or the crop retries once.
+	 *
+	 * @since 2.11
+	 * @param WP_Error|object|null $editor The failed result from _get_editor(), used
+	 *                                    for the debug message only.
+	 * @return void
+	 */
+	protected function _remember_crop_failure( $editor = null ) {
+		// With no photo selected there is nothing to remember -- the URL would be the
+		// placeholder image, which every source-less module shares.
+		if ( ! $this->_has_source() ) {
+			return;
+		}
+
+		/**
+		 * How long a failed photo crop is remembered before it is attempted again.
+		 *
+		 * Kept short by default because a crop failure is not reliably permanent --
+		 * a rate-limited or briefly failing image host is indistinguishable here
+		 * from an image the server genuinely cannot decode. Raise it to trade
+		 * recovery time for fewer retries; return 0 to disable the negative cache
+		 * and restore attempting a crop on every render.
+		 *
+		 * @since 2.11
+		 * @param int    $ttl      Seconds to remember the failure. Default 15 minutes.
+		 *                        Only 0 disables; negative values are treated as 0.
+		 * @param object $settings The module settings.
+		 * @param string $node     The module node id.
+		 */
+		$ttl = max( 0, (int) apply_filters( 'fl_builder_photo_crop_failure_ttl', 15 * MINUTE_IN_SECONDS, $this->settings, $this->node ) );
+
+		if ( ! $ttl ) {
+			return;
+		}
+
+		set_transient( $this->_get_crop_failure_key(), 1, $ttl );
+
+		// A suppressed crop is otherwise invisible, which makes "why is this photo
+		// not cropped?" hard to answer. Say so once per TTL when debugging.
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			$reason = is_wp_error( $editor ) ? $editor->get_error_code() . ': ' . $editor->get_error_message() : 'the remote request failed';
+
+			error_log(
+				sprintf(
+					'Beaver Builder: could not crop photo %1$s (%2$s). Not retrying for %3$d seconds.',
+					$this->_get_uncropped_url(),
+					$reason,
+					$ttl
+				)
+			);
+		}
+	}
+
+	/**
+	 * Forget a remembered crop failure so the next render attempts a crop again.
+	 *
+	 * @since 2.11
+	 * @return void
+	 */
+	protected function _forget_crop_failure() {
+		delete_transient( $this->_get_crop_failure_key() );
 	}
 
 	/**

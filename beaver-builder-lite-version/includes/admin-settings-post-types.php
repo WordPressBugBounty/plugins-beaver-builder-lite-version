@@ -23,7 +23,15 @@
 				<p><?php _e( 'NOTE: Not all custom post types may be supported.', 'fl-builder' ); ?></p>
 				<?php
 
-				$saved_post_types = FLBuilderModel::get_post_types();
+				// Render what's stored rather than FLBuilderModel::get_post_types(),
+				// which runs the fl_builder_post_types filter: a filtered-in type
+				// (fl-theme-layout from Theme Builder) would be saved back into the
+				// option and then show up again on the next render.
+				$saved_post_types = FLBuilderModel::get_admin_settings_option( '_fl_builder_post_types', true );
+
+				if ( ! is_array( $saved_post_types ) ) {
+					$saved_post_types = array( 'page' );
+				}
 
 				foreach ( $saved_post_types as $key => $post_type ) {
 					if ( 'fl-builder-template' == $post_type ) {
@@ -34,7 +42,7 @@
 				$saved_post_types = implode( ', ', $saved_post_types );
 
 				?>
-				<input type="text" name="fl-post-types" value="<?php echo esc_html( $saved_post_types ); ?>" class="regular-text" />
+				<input type="text" name="fl-post-types" value="<?php echo esc_html( $saved_post_types ); ?>" class="regular-text fl-post-types-input" />
 				<p class="description"><?php _e( 'Example: page, post, product', 'fl-builder' ); ?></p>
 
 			<?php else : ?>
@@ -82,11 +90,6 @@
 			<?php endif; ?>
 
 		</div>
-		<?php if ( is_network_admin() ) : ?>
-		<p class="submit">
-			<input type="submit" name="update" class="button-primary" value="<?php esc_attr_e( 'Save Post Types', 'fl-builder' ); ?>" />
-		</p>
-		<?php endif; ?>
 		<?php wp_nonce_field( 'post-types', 'fl-post-types-nonce' ); ?>
 	</form>
 </div>

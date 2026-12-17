@@ -97,9 +97,9 @@
 			}
 
 			var nodeId = row.attr( 'data-node' );
-			var claimingId = FLBuilder._findOverlayClaimingClick( e, nodeId );
 
-			FL.Builder.getActions().openSettings( claimingId || nodeId );
+			const actions = FL.Builder.getActions()
+			actions.openSettings( nodeId )
 
 			e.stopPropagation();
 			e.preventDefault();
@@ -176,16 +176,6 @@
 			}
 
 			const id             = col.attr( 'data-node' );
-			const claimingId     = FLBuilder._findOverlayClaimingClick( e, id );
-
-			// Redirect overhang clicks to the overlay that owns the clicked point.
-			if ( claimingId ) {
-				FL.Builder.getActions().openSettings( claimingId );
-				e.stopPropagation();
-				e.preventDefault();
-				return;
-			}
-
 			const global         = col.hasClass( 'fl-node-global' );
 			const parentGlobal   = col.parents( '.fl-node-global' ).length > 0;
 
@@ -321,16 +311,6 @@
 			}
 
 			const nodeId         = module.attr( 'data-node' );
-			const claimingId     = FLBuilder._findOverlayClaimingClick( e, nodeId );
-
-			// Redirect overhang clicks to the overlay that owns the clicked point.
-			if ( claimingId ) {
-				FL.Builder.getActions().openSettings( claimingId );
-				e.stopPropagation();
-				e.preventDefault();
-				return;
-			}
-
 			const parentId       = module.data( 'parent' );
 			const type           = module.data( 'type' );
 			const global         = module.hasClass( 'fl-node-global' );

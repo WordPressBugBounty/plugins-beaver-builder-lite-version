@@ -175,7 +175,7 @@ class FLBuilderGlobalImportExport {
 
 		if ( current_user_can( 'manage_options' ) ) {
 
-			$id   = $_POST['importid'];
+			$id   = isset( $_POST['importid'] ) ? absint( $_POST['importid'] ) : 0;
 			$path = get_attached_file( $id );
 
 			if ( ! $path ) {
@@ -192,12 +192,61 @@ class FLBuilderGlobalImportExport {
 				wp_send_json_error( 'Could not parse file!' );
 			}
 
-			$data = maybe_unserialize( $data );
+			$data = self::unserialize_import( $data );
+
+			if ( null === $data ) {
+				wp_send_json_error( 'Could not parse file!' );
+			}
+
 			self::apply_settings( $data );
 			wp_send_json_success();
 		} else {
 			wp_send_json_error();
 		}
+	}
+
+	/**
+	 * Unserializes an import file, allowing stdClass as the only object type.
+	 *
+	 * @since 2.12.0.2
+	 * @param string $data Serialized settings from an export file.
+	 * @return array|null The settings, or null if the file isn't a settings array or holds any other object.
+	 */
+	static public function unserialize_import( string $data ): ?array {
+		// Silenced like maybe_unserialize(): a malformed file is reported by the null return.
+		$settings = @unserialize( trim( $data ), array( 'allowed_classes' => array( 'stdClass' ) ) ); // phpcs:ignore
+
+		if ( ! is_array( $settings ) || ! self::is_safe_import_value( $settings ) ) {
+			return null;
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Checks that an unserialized value holds no blocked object, since one saved to an option re-serializes under its original class name.
+	 *
+	 * @since 2.12.0.2
+	 * @param mixed $value Unserialized value to check.
+	 * @param int   $depth Nesting level, capped so self-referencing data can't recurse forever.
+	 * @return bool
+	 */
+	static private function is_safe_import_value( $value, int $depth = 0 ): bool {
+		if ( $value instanceof __PHP_Incomplete_Class || $depth > 32 ) {
+			return false;
+		}
+
+		if ( ! is_array( $value ) && ! is_object( $value ) ) {
+			return true;
+		}
+
+		foreach ( (array) $value as $item ) {
+			if ( ! self::is_safe_import_value( $item, $depth + 1 ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public function reset_data() {

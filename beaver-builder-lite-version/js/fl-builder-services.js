@@ -183,10 +183,10 @@
 				connectRows.show();
 
 				if ( 0 === account.length ) {
-					select.after( '<div class="fl-builder-service-error">' + data.error + '</div>' );
+					select.after( FLBuilderServices._errorElement( data.error ) );
 				}
 				else {
-					account.after( '<div class="fl-builder-service-error">' + data.error + '</div>' );
+					account.after( FLBuilderServices._errorElement( data.error ) );
 				}
 			}
 			else {
@@ -197,6 +197,18 @@
 
 			FLBuilderServices._addAccountDelete( wrap );
 			FLBuilderServices._finishSettingsLoading();
+		},
+
+		/**
+		 * Builds an error element whose message is inserted as text, since it can contain user input or third-party API text.
+		 *
+		 * @param {String} message The error message.
+		 * @return {Object} The jQuery element.
+		 * @since TBD
+		 */
+		_errorElement: function( message )
+		{
+			return $( '<div class="fl-builder-service-error"></div>' ).text( message );
 		},
 
 		/**
@@ -265,9 +277,17 @@
 		{
 			var data        = FLBuilder._jsonParse( response ),
 				wrap        = $( '.fl-builder-service-settings-loading', window.parent.document ),
-				accountRow  = wrap.find( '.fl-builder-service-account-row' );
+				accountRow  = wrap.find( '.fl-builder-service-account-row' ),
+				account     = wrap.find( '.fl-builder-service-account-select' );
 
 			accountRow.after( data.html );
+
+			if ( data.error ) {
+				account.after( FLBuilderServices._errorElement( data.error ) );
+				// Re-adding the delete link keeps it between the select and the error, as after a failed connect.
+				FLBuilderServices._addAccountDelete( wrap );
+			}
+
 			FLBuilderServices._finishSettingsLoading();
 		},
 

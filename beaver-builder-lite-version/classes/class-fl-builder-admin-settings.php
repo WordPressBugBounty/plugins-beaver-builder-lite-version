@@ -46,6 +46,7 @@ final class FLBuilderAdminSettings {
 		add_action( 'wp_ajax_fl_module_toggle', array( __CLASS__, 'ajax_module_toggle' ) );
 		add_action( 'wp_ajax_fl_block_toggle', array( __CLASS__, 'ajax_block_toggle' ) );
 		add_action( 'wp_ajax_fl_post_type_toggle', array( __CLASS__, 'ajax_post_type_toggle' ) );
+		add_action( 'wp_ajax_fl_post_types_save', array( __CLASS__, 'ajax_post_types_save' ) );
 		add_action( 'wp_ajax_fl_icon_set_toggle', array( __CLASS__, 'ajax_icon_set_toggle' ) );
 		add_action( 'wp_ajax_fl_fa_pro_toggle', array( __CLASS__, 'ajax_fa_pro_toggle' ) );
 		add_action( 'wp_ajax_fl_debug_toggle', array( __CLASS__, 'ajax_debug_toggle' ) );
@@ -275,6 +276,38 @@ final class FLBuilderAdminSettings {
 	}
 
 	/**
+	 * AJAX handler for saving the Network Admin post types list.
+	 *
+	 * The Network Admin screen is a comma separated text field rather than the
+	 * per-site toggle grid, so it saves the whole list in one call.
+	 *
+	 * @since 2.12
+	 * @return void
+	 */
+	static public function ajax_post_types_save() {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( $_POST['_wpnonce'], 'post-types' ) ) {
+			wp_send_json_error();
+		}
+
+		if ( ! current_user_can( FLBuilderAdmin::admin_settings_capability() ) ) {
+			wp_send_json_error();
+		}
+
+		// The text field only renders in the Network Admin, so a request that
+		// can't prove it came from there has nothing to save here.
+		if ( ! self::is_network_admin_ajax_request() ) {
+			wp_send_json_error();
+		}
+
+		$value      = isset( $_POST['value'] ) && is_string( $_POST['value'] ) ? $_POST['value'] : '';
+		$post_types = self::parse_post_types_list( $value );
+
+		FLBuilderModel::update_admin_settings_option( '_fl_builder_post_types', $post_types, true, true, true );
+
+		wp_send_json_success();
+	}
+
+	/**
 	 * AJAX handler for toggling an icon set on or off.
 	 *
 	 * @since 2.11
@@ -292,8 +325,13 @@ final class FLBuilderAdminSettings {
 		$icon_set = sanitize_text_field( $_POST['icon_set'] );
 		$enabled  = 'true' === $_POST['enabled'];
 
-		// Validate icon set against registered sets.
-		$valid_sets = array_keys( FLBuilderIcons::get_sets() );
+		// Validate against the toggles the settings UI actually renders. The Sharp
+		// families appear as single flag keys (not their per-weight sets), so the
+		// display groups -- not get_sets() -- are the source of valid toggle keys.
+		$valid_sets = array();
+		foreach ( FLBuilderIconsDisplayGroups::get_display_groups_for_current_site() as $group ) {
+			$valid_sets = array_merge( $valid_sets, array_keys( $group['sets'] ) );
+		}
 		if ( ! in_array( $icon_set, $valid_sets, true ) ) {
 			wp_send_json_error();
 		}
@@ -507,7 +545,7 @@ final class FLBuilderAdminSettings {
 		if ( ! empty( $icon ) ) {
 			echo '<img role="presentation" src="' . $icon . '" />';
 		}
-		/* translators: %s: builder branded name */
+		/* translators: %s: label of the item whose settings are being shown */
 		echo '<span>' . sprintf( __( '%s Settings', 'fl-builder' ), FLBuilderModel::get_branding() ) . '</span>';
 	}
 
@@ -862,9 +900,8 @@ final class FLBuilderAdminSettings {
 		if ( isset( $_POST['fl-post-types-nonce'] ) && wp_verify_nonce( $_POST['fl-post-types-nonce'], 'post-types' ) ) {
 
 			if ( is_network_admin() ) {
-				$post_types = sanitize_text_field( $_POST['fl-post-types'] );
-				$post_types = str_replace( ' ', '', $post_types );
-				$post_types = explode( ',', $post_types );
+				$value      = isset( $_POST['fl-post-types'] ) && is_string( $_POST['fl-post-types'] ) ? $_POST['fl-post-types'] : '';
+				$post_types = self::parse_post_types_list( $value );
 			} else {
 
 				$post_types = array();
@@ -876,6 +913,24 @@ final class FLBuilderAdminSettings {
 
 			FLBuilderModel::update_admin_settings_option( '_fl_builder_post_types', $post_types, true, true );
 		}
+	}
+
+	/**
+	 * Parses the Network Admin post types text field into an array of slugs.
+	 *
+	 * Empties and duplicates are dropped so a trailing comma or a type the
+	 * fl_builder_post_types filter also adds can't accumulate in the option.
+	 *
+	 * @since 2.12
+	 * @param string $value A comma separated list of post type slugs.
+	 * @return array
+	 */
+	static private function parse_post_types_list( string $value ): array {
+		$value      = sanitize_text_field( $value );
+		$value      = str_replace( ' ', '', $value );
+		$post_types = array_filter( explode( ',', $value ), 'strlen' );
+
+		return array_values( array_unique( $post_types ) );
 	}
 
 	/**

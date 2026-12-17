@@ -154,7 +154,7 @@ FLBuilder::register_settings_form('global', array(
 				'rows'         => array(
 					'title'  => __( 'Row Defaults', 'fl-builder' ),
 					'fields' => array(
-						'row_width'                 => array(
+						'row_width'                   => array(
 							'type'       => 'unit',
 							'label'      => __( 'Max Width', 'fl-builder' ),
 							'maxlength'  => '4',
@@ -175,7 +175,7 @@ FLBuilder::register_settings_form('global', array(
 								),
 							),
 						),
-						'row_width_default'         => array(
+						'row_width_default'           => array(
 							'type'    => 'select',
 							'label'   => __( 'Default Row Width', 'fl-builder' ),
 							'default' => 'fixed',
@@ -189,7 +189,7 @@ FLBuilder::register_settings_form('global', array(
 								),
 							),
 						),
-						'row_content_width_default' => array(
+						'row_content_width_default'   => array(
 							'type'    => 'select',
 							'label'   => __( 'Default Row Content Width', 'fl-builder' ),
 							'default' => 'fixed',
@@ -197,6 +197,16 @@ FLBuilder::register_settings_form('global', array(
 								'fixed' => __( 'Fixed', 'fl-builder' ),
 								'full'  => __( 'Full Width', 'fl-builder' ),
 							),
+						),
+						'top_level_container_default' => array(
+							'type'    => 'select',
+							'label'   => __( 'Default Top-Level Container', 'fl-builder' ),
+							'default' => 'row',
+							'options' => array(
+								'row' => __( 'Row', 'fl-builder' ),
+								'box' => __( 'Box', 'fl-builder' ),
+							),
+							'help'    => __( 'The container a module is wrapped in when dropped directly onto the layout, outside of any row. Box wrapping does not add a column, so column-level settings (width, responsive visibility, background, padding) will not apply.', 'fl-builder' ),
 						),
 					),
 				),

@@ -127,6 +127,8 @@ final class FLBuilderAJAX {
 		// FLBuilderUISettingsForms
 		self::add_action( 'render_legacy_settings', 'FLBuilderUISettingsForms::render_legacy_settings', array( 'data', 'form', 'group', 'lightbox' ) );
 		self::add_action( 'render_settings_form', 'FLBuilderUISettingsForms::render_settings_form', array( 'type', 'settings' ) );
+		// Kept for BC: the builder UI no longer triggers this (replaced by the
+		// React icon picker), but third parties may still call it directly.
 		self::add_action( 'render_icon_selector', 'FLBuilderUISettingsForms::render_icon_selector' );
 
 		// FLBuilderRevisions
@@ -155,6 +157,9 @@ final class FLBuilderAJAX {
 
 		// FLBuilderDynamicGlobal
 		self::add_action( 'get_dynamic_node_tabs', 'FLBuilderDynamicGlobal::get_dynamic_node_tabs', array( 'node_id' ) );
+
+		// FLBuilderIcons — icon-picker browse payload, fetched lazily on first open.
+		self::add_action( 'fl_icon_picker_data', 'FLBuilderIconsPicker::get_picker_data' );
 	}
 
 	/**

@@ -96,9 +96,9 @@ $settings     = (object) array_merge( $defaults, $tab_defaults, (array) $setting
 						'type'      => 'suggest',
 						'action'    => 'fl_as_posts',
 						'data'      => $slug,
-						/* translators: %s: type label */
+						/* translators: %s: post type or taxonomy label */
 						'label'     => sprintf( __( 'Filter by %1$s', 'fl-builder' ), $type->label ),
-						/* translators: %s: type label */
+						/* translators: %s: post type or taxonomy label */
 						'help'      => sprintf( __( 'Enter a list of %1$s.', 'fl-builder' ), $type->label ),
 						'matching'  => true,
 						'row_class' => "fl-custom-query-filter fl-custom-query-{$slug}-filter",
@@ -125,9 +125,9 @@ $settings     = (object) array_merge( $defaults, $tab_defaults, (array) $setting
 							'type'      => 'suggest',
 							'action'    => 'fl_as_terms',
 							'data'      => $tax_slug,
-							/* translators: %s: tax label */
+							/* translators: %s: post type or taxonomy label */
 							'label'     => sprintf( __( 'Filter by %1$s', 'fl-builder' ), $tax->label ),
-							/* translators: %s: tax label */
+							/* translators: %s: post type or taxonomy label */
 							'help'      => sprintf( __( 'Enter a list of %1$s.', 'fl-builder' ), $tax->label ),
 							'matching'  => true,
 							'row_class' => "fl-custom-query-filter fl-custom-query-{$slug}-filter",

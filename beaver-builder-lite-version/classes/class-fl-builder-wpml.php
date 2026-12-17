@@ -18,6 +18,7 @@ final class FLBuilderWPML {
 		add_filter( 'fl_inline_editing_enabled', '__return_false' );
 		add_filter( 'fl_get_wp_widgets_exclude', __CLASS__ . '::filter_wp_widgets_exclude' );
 		add_filter( 'fl_builder_node_template_post_id', __CLASS__ . '::filter_node_template_post_id' );
+		add_filter( 'fl_builder_field_connection_post_id', __CLASS__ . '::filter_field_connection_post_id' );
 		add_filter( 'fl_builder_parent_template_node_id', __CLASS__ . '::filter_parent_template_node_id', 10, 3 );
 		add_filter( 'option_fl_site_url', __CLASS__ . '::fix_url_check' );
 
@@ -63,6 +64,32 @@ final class FLBuilderWPML {
 		}
 
 		return (int) $post_id;
+	}
+
+	/**
+	 * Returns the translated post ID for a field connection that targets a
+	 * specific post, so connections on a translated page resolve to that
+	 * language's post rather than the original.
+	 *
+	 * @since 2.11
+	 * @param int $post_id
+	 * @return int
+	 */
+	static public function filter_field_connection_post_id( $post_id ) {
+		$post_type = get_post_type( $post_id );
+
+		// A missing or stale ID has no type to map; leave it alone and let
+		// the caller's get_post() fail as it would have before.
+		if ( ! $post_type ) {
+			return $post_id;
+		}
+
+		// Pass the real post type rather than a hardcoded 'post' so this keeps
+		// working for pages and custom post types, and if a site marks a post
+		// type as not translatable. $return_original_if_missing is true so an
+		// untranslated post falls back to the original rather than returning
+		// null, which would resolve to the current post.
+		return (int) apply_filters( 'wpml_object_id', $post_id, $post_type, true );
 	}
 
 	/**

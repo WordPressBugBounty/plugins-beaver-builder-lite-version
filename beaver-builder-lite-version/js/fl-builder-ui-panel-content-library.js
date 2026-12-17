@@ -847,6 +847,19 @@
         isShowing: false,
 
         /**
+        * Whether this panel was the one hidden by the current drag init.
+        *
+        * didInitDrag fires on mousedown, before we know whether a drag will
+        * actually happen, so the panel is hidden optimistically. If the drag
+        * is cancelled (a click with no movement) we need to put it back --
+        * but only when we were the ones who hid it. Drags also start from
+        * row/column/module move handles in the layout, where the panel is
+        * typically already closed; restoring on those would pop the panel
+        * open after a stray click.
+        */
+        hiddenForDrag: false,
+
+        /**
         * Initialize and render the panel.
         *
         * @return void
@@ -931,7 +944,8 @@
             FLBuilder.addHook('didShowLightbox', hide );
             FLBuilder.addHook('didShowPublishActions', hide );
             FLBuilder.addHook('didBeginSearch', hide );
-            FLBuilder.addHook('didInitDrag', hide );
+            FLBuilder.addHook('didInitDrag', this.hideForDrag.bind(this) );
+            FLBuilder.addHook('didCancelDrag', this.restoreAfterDragCancel.bind(this) );
             FLBuilder.addHook('didOpenMainMenu', hide );
             FLBuilder.addHook('didApplyTemplate', hide );
 
@@ -1032,6 +1046,54 @@
             this.isShowing = false;
             $(this).trigger('onHide');
             FLBuilder.triggerHook('didHideContentPanel');
+        },
+
+        /**
+        * Hide the panel for a drag that is starting.
+        *
+        * didInitDrag fires on mousedown, so this runs before we know whether
+        * the pointer will actually move. Remember whether the hide took
+        * effect so _blockDragCancel can put the panel back on a click that
+        * never became a drag.
+        *
+        * @return void
+        */
+        hideForDrag: function() {
+            var wasShowing = this.isShowing;
+
+            this.hide();
+
+            // Derive this from what hide() actually did rather than re-testing
+            // its bail conditions here -- a pinned panel never goes away, so
+            // there is nothing to restore.
+            this.hiddenForDrag = wasShowing && ! this.isShowing;
+        },
+
+        /**
+        * Restore the panel after a drag was cancelled without moving.
+        *
+        * @return void
+        */
+        restoreAfterDragCancel: function() {
+            if ( ! this.hiddenForDrag ) {
+                return;
+            }
+
+            // Deliberately no tab argument: show() only switches tabs when it
+            // is given one, so the panel returns on whatever tab the user was
+            // already on.
+            //
+            // This goes through the ordinary show path rather than a bespoke
+            // restore, which is the same route _blockDragStop takes to bring
+            // the panel back after a block is dropped. That means the restore
+            // also clears any open registered system panel, as any other show
+            // does -- accepted so this path can't drift from show().
+            this.show();
+
+            // Clear the flag from what show() actually did. It has its own
+            // bail conditions, and a restore that never happened should not
+            // record itself as done.
+            this.hiddenForDrag = ! this.isShowing;
         },
 
         /**
